@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>库存管理 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+</head>
+<body data-roles="logistics,sysadmin" data-title="库存管理">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 库存预警 -->
+        <div class="hl-card" id="warn-card" style="display:none">
+          <div class="hl-card-title text-danger"><i class="bi bi-exclamation-triangle-fill"></i>库存预警（低于预警阈值，需补货）</div>
+          <div class="row g-3" id="warn-list"></div>
+        </div>
+
+        <!-- 库存总览 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-clipboard-data text-primary"></i>库存总览与入出库操作</div>
+          <div class="hl-toolbar">
+            <input type="text" class="form-control form-control-sm" style="width:220px" id="k-keyword" placeholder="搜索物资名称/编码">
+            <button class="btn btn-sm btn-secondary ms-auto" data-bs-toggle="modal" data-bs-target="#irModal" data-mode="out"><i class="bi bi-box-arrow-right me-1"></i>领用出库</button>
+            <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#irModal" data-mode="in"><i class="bi bi-box-arrow-in-down me-1"></i>进货入库</button>
+            <button class="btn btn-sm btn-info text-dark" data-bs-toggle="modal" data-bs-target="#checkModal"><i class="bi bi-ui-checks me-1"></i>盘点</button>
+          </div>
+          <div id="inv-list"></div>
+        </div>
+
+        <!-- 出入库流水 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-arrow-left-right text-primary"></i>出入库流水（进货 / 领用 / 盘点）</div>
+          <div class="hl-toolbar">
+            <select class="form-select form-select-sm" style="width:130px" id="f-flow-type">
+              <option value="">全部类型</option><option value="in">进货入库</option><option value="out">领用出库</option><option value="check">盘点调整</option>
+            </select>
+            <button class="btn btn-sm btn-outline-success ms-auto" id="btn-flow-export"><i class="bi bi-file-earmark-excel me-1"></i>导出流水</button>
+            <span class="small text-secondary ms-2" id="flow-count"></span>
+          </div>
+          <div id="flow-list"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 入库/出库 Modal -->
+  <div class="modal fade" id="irModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header"><h6 class="modal-title" id="ir-title">进货入库</h6><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <input type="hidden" id="ir-mode" value="in">
+          <label class="form-label">选择物资 <span class="text-danger">*</span></label>
+          <select class="form-select" id="ir-item"></select>
+          <label class="form-label mt-2">数量 <span class="text-danger">*</span></label>
+          <input type="number" class="form-control" id="ir-qty" min="1">
+          <label class="form-label mt-2">关联工单号（出库选填）</label>
+          <input type="text" class="form-control" id="ir-order" placeholder="如：WO20261124005">
+          <label class="form-label mt-2">备注</label>
+          <input type="text" class="form-control" id="ir-note" placeholder="用途说明">
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button class="btn btn-primary" id="ir-confirm">确认</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 盘点 Modal -->
+  <div class="modal fade" id="checkModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header"><h6 class="modal-title"><i class="bi bi-ui-checks me-1"></i>库存盘点</h6><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <label class="form-label">盘点物资 <span class="text-danger">*</span></label>
+          <select class="form-select" id="ck-item"></select>
+          <label class="form-label mt-2">盘点实存数量 <span class="text-danger">*</span></label>
+          <input type="number" class="form-control" id="ck-stock" min="0">
+          <div class="small text-secondary mt-1" id="ck-tip"></div>
+          <label class="form-label mt-2">备注</label>
+          <input type="text" class="form-control" id="ck-note" placeholder="盘盈/盘亏原因">
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button class="btn btn-info text-dark" id="ck-confirm">提交盘点</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    var C = window.HL.C, esc = window.HL.escapeHtml, fmt = window.HL.fmt
+    var user = window.HL.currentUser()
+    // 物资缓存：由后端接口填充，供弹窗下拉与快捷操作复用（不读本地 Mock 库）
+    var itemsCache = []
+
+    function findItem(id) {
+      for (var i = 0; i < itemsCache.length; i++) {
+        if (Number(itemsCache[i].id) === Number(id)) return itemsCache[i]
+      }
+      return null
+    }
+
+    function itemOptions(sel) {
+      $(sel).html(itemsCache.map(function (it) {
+        return '<option value="' + it.id + '" data-stock="' + it.stock + '" data-unit="' + esc(it.unit) + '" data-name="' + esc(it.name) + '">' +
+          esc(it.name) + '（库存 ' + it.stock + esc(it.unit) + '）</option>'
+      }).join(''))
+    }
+
+    /** 打开弹窗前刷新物资下拉（保证库存为最新值） */
+    function loadItemsThen(cb) {
+      window.HL.api.warehouse.listItems({}).then(function (list) {
+        itemsCache = list || []
+        cb()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    }
+
+    // ---------- 预警区 ----------
+    function renderWarnings() {
+      window.HL.api.warehouse.warnings().then(function (list) {
+        if (!list.length) { $('#warn-card').hide(); return }
+        $('#warn-card').show()
+        $('#warn-list').html(list.map(function (it) {
+          var ratio = Math.max(it.stock, 0)
+          return '<div class="col-md-3 col-sm-6"><div class="hl-notice-card border-danger">' +
+            '<div class="d-flex justify-content-between"><b>' + esc(it.name) + '</b><span class="badge bg-danger">预警</span></div>' +
+            '<div class="mt-2 fs-5 fw-bold text-danger">' + it.stock + ' <span class="small text-secondary">' + esc(it.unit) + '</span></div>' +
+            '<div class="small text-secondary">阈值：' + it.threshold + esc(it.unit) + ' · 建议补货至 ' + Math.max(it.threshold * 2 - it.stock, 0) + esc(it.unit) + '</div>' +
+            '<button class="btn btn-sm btn-outline-danger mt-2" data-quick-in="' + it.id + '"><i class="bi bi-plus"></i>立即补货</button></div></div>'
+        }).join(''))
+      })
+    }
+    $(document).on('click', '[data-quick-in]', function () {
+      var id = Number($(this).data('quick-in'))
+      loadItemsThen(function () {
+        var it = findItem(id)
+        if (!it) { window.HL.toast('物资不存在，请刷新页面', 'danger'); return }
+        window.HL.api.warehouse.stockIn({ itemId: id, qty: Math.max(it.threshold * 2 - it.stock, 1), operatorName: user.name, note: '预警补货' })
+          .then(function () { window.HL.toast('已按建议数量补货', 'success'); refresh() })
+          .catch(function (err) { window.HL.toast(err.message, 'danger') })
+      })
+    })
+
+    // ---------- 库存总览 ----------
+    function renderInv() {
+      window.HL.api.warehouse.listItems({ keyword: $('#k-keyword').val().trim() }).then(function (list) {
+        if (!list.length) { $('#inv-list').html(C.empty('暂无物资')); return }
+        $('#inv-list').html('<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+          '<th>物资</th><th>规格</th><th>库存</th><th>占用率</th><th>阈值</th><th>状态</th><th class="text-end">快捷操作</th></tr></thead><tbody>' +
+          list.map(function (it) {
+            var ratio = Math.round((it.stock / Math.max(it.threshold * 2, 1)) * 100)
+            var warn = it.stock <= it.threshold
+            var color = warn ? 'bg-danger' : it.stock <= it.threshold * 1.5 ? 'bg-warning' : 'bg-success'
+            return '<tr' + (warn ? ' class="urgent-row"' : '') + '>' +
+              '<td class="fw-bold">' + esc(it.name) + '<div class="small text-secondary">' + esc(it.code) + '</div></td>' +
+              '<td class="small">' + esc(it.spec) + '</td>' +
+              '<td class="fw-bold">' + it.stock + ' ' + esc(it.unit) + '</td>' +
+              '<td style="min-width:140px"><div class="progress" style="height:8px"><div class="progress-bar ' + color + '" style="width:' + Math.min(ratio, 100) + '%"></div></div></td>' +
+              '<td>' + it.threshold + ' ' + esc(it.unit) + '</td>' +
+              '<td>' + (warn ? '<span class="badge bg-danger">低于阈值</span>' : '<span class="badge bg-success">正常</span>') + '</td>' +
+              '<td class="text-end">' +
+              '<button class="btn btn-sm btn-success" data-in="' + it.id + '">入库</button> ' +
+              '<button class="btn btn-sm btn-secondary" data-out="' + it.id + '">出库</button> ' +
+              '<button class="btn btn-sm btn-info text-dark" data-check="' + it.id + '">盘点</button>' +
+              '</td></tr>'
+          }).join('') + '</tbody></table></div>')
+      })
+    }
+    $('#k-keyword').on('input', renderInv)
+
+    // 快捷入/出/盘
+    $(document).on('click', '[data-in]', function () { openIr('in', Number($(this).data('in'))) })
+    $(document).on('click', '[data-out]', function () { openIr('out', Number($(this).data('out'))) })
+    $(document).on('click', '[data-check]', function () { openCheck(Number($(this).data('check'))) })
+
+    // 工具条按钮（未指定物资：弹出下拉选择）
+    $('[data-bs-target="#irModal"]').on('click', function () {
+      openIr($(this).data('mode'), null)
+    })
+    function openIr(mode, itemId) {
+      loadItemsThen(function () {
+        $('#ir-mode').val(mode)
+        $('#ir-title').text(mode === 'in' ? '进货入库' : '领用出库')
+        $('#ir-qty').val(''); $('#ir-order').val(''); $('#ir-note').val('')
+        itemOptions('#ir-item')
+        if (itemId) $('#ir-item').val(itemId)
+        $('#ir-order').toggle(mode === 'out')
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('irModal')).show()
+      })
+    }
+    $('#ir-confirm').on('click', function () {
+      var mode = $('#ir-mode').val()
+      var item = findItem($('#ir-item').val())
+      if (!item) { window.HL.toast('请选择物资', 'warning'); return }
+      var payload = {
+        itemId: item.id, qty: $('#ir-qty').val(),
+        operatorName: user.name, note: $('#ir-note').val().trim(),
+        relatedOrderNo: $('#ir-order').val().trim()
+      }
+      var p = mode === 'in' ? window.HL.api.warehouse.stockIn(payload) : window.HL.api.warehouse.stockOut(payload)
+      p.then(function () {
+        window.HL.toast((mode === 'in' ? '入库' : '出库') + '成功', 'success')
+        bootstrap.Modal.getInstance(document.getElementById('irModal')).hide()
+        refresh()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+
+    // 盘点
+    function openCheck(itemId) {
+      loadItemsThen(function () {
+        itemOptions('#ck-item')
+        if (itemId) $('#ck-item').val(itemId)
+        updateCheckTip()
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('checkModal')).show()
+      })
+    }
+    function updateCheckTip() {
+      var opt = $('#ck-item option:selected')
+      $('#ck-stock').val(opt.data('stock'))
+      $('#ck-tip').text(opt.data('name') + '：账面库存 ' + opt.data('stock') + ' ' + opt.data('unit') + '，可修改为实际盘点数量。')
+    }
+    $('#ck-item').on('change', updateCheckTip)
+    $('#ck-confirm').on('click', function () {
+      window.HL.api.warehouse.stockCheck({
+        itemId: $('#ck-item').val(),
+        actualStock: $('#ck-stock').val(),
+        operatorName: user.name,
+        note: $('#ck-note').val().trim()
+      }).then(function (res) {
+        window.HL.toast('盘点完成，调整 ' + (res.changedQty > 0 ? '+' : '') + res.changedQty, 'success')
+        bootstrap.Modal.getInstance(document.getElementById('checkModal')).hide()
+        refresh()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+
+    // ---------- 流水 ----------
+    function renderFlows() {
+      window.HL.api.warehouse.flows({ type: $('#f-flow-type').val(), pageSize: 200 }).then(function (r) {
+        $('#flow-count').text('共 ' + r.total + ' 条记录')
+        if (!r.list.length) { $('#flow-list').html(C.empty('暂无流水记录')); return }
+        $('#flow-list').html('<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+          '<th>时间</th><th>物资</th><th>类型</th><th>数量</th><th>关联工单</th><th>经办人</th><th>备注</th></tr></thead><tbody>' +
+          r.list.map(function (f) {
+            var t = window.HL.DICT.flowType[f.type] || { label: '-', badge: 'bg-secondary' }
+            return '<tr><td class="small text-secondary">' + fmt.datetime(f.time) + '</td>' +
+              '<td class="fw-bold">' + esc(f.itemName) + '</td>' +
+              '<td><span class="badge ' + t.badge + '">' + t.label + '</span></td>' +
+              '<td class="' + (f.qty > 0 ? 'text-success fw-bold' : 'text-danger fw-bold') + '">' + (f.qty > 0 ? '+' : '') + f.qty + '</td>' +
+              '<td class="small">' + esc(f.relatedOrderNo || '-') + '</td>' +
+              '<td>' + esc(f.operatorName) + '</td>' +
+              '<td class="small text-secondary">' + esc(f.note || '-') + '</td></tr>'
+          }).join('') + '</tbody></table></div>')
+      })
+    }
+    $('#f-flow-type').on('change', renderFlows)
+
+    function refresh() {
+      renderWarnings(); renderInv(); renderFlows()
+    }
+    refresh()
+  })
+  </script>
+<script>
+  $(function () {
+
+    $('#btn-flow-export').on('click', function () {
+      window.open(window.HL.exportUrl('/api/export/flows', { type: $('#f-flow-type').val() }), '_blank')
+    })
+  })
+  </script>
+</body>
+</html>

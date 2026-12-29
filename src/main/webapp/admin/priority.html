@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>优先级管理 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+</head>
+<body data-roles="logistics,sysadmin" data-title="突发情况优先级管理">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 超时预警 -->
+        <div class="hl-card">
+          <div class="hl-card-title text-danger"><i class="bi bi-bell-fill"></i>紧急工单超时预警（超过响应时限自动升级提醒）</div>
+          <div id="alert-list"></div>
+        </div>
+
+        <!-- 等级配置 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-exclamation-octagon text-primary"></i>突发情况等级配置（特急 / 紧急 / 一般 + 响应时限）</div>
+          <div class="hl-toolbar">
+            <button class="btn btn-sm btn-primary ms-auto" data-bs-toggle="modal" data-bs-target="#levelModal"><i class="bi bi-plus-lg me-1"></i>新增等级</button>
+          </div>
+          <div id="level-list"></div>
+        </div>
+
+        <!-- 规则说明 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-journal-check text-primary"></i>调度规则说明</div>
+          <div class="row g-3" id="rule-list"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 等级编辑 Modal -->
+  <div class="modal fade" id="levelModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header"><h6 class="modal-title" id="lm-title">新增等级</h6><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <input type="hidden" id="lm-key">
+          <label class="form-label">等级名称 <span class="text-danger">*</span></label>
+          <input class="form-control" id="lm-label" placeholder="如：特急">
+          <label class="form-label mt-2">响应时限（小时） <span class="text-danger">*</span></label>
+          <input type="number" class="form-control" id="lm-hours" min="0.5" step="0.5">
+          <label class="form-label mt-2">标志色</label>
+          <input type="color" class="form-control form-control-color" id="lm-color" style="width:60px">
+          <label class="form-label mt-2">说明</label>
+          <textarea class="form-control" id="lm-desc" rows="2"></textarea>
+          <div class="form-check form-switch mt-2">
+            <input class="form-check-input" type="checkbox" id="lm-enabled" checked>
+            <label class="form-check-label" for="lm-enabled">启用该等级</label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button class="btn btn-primary" id="lm-save">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    var C = window.HL.C, esc = window.HL.escapeHtml, fmt = window.HL.fmt
+
+    // ---------- 超时预警 ----------
+    function renderAlerts() {
+      window.HL.api.priority.overdueAlerts().then(function (list) {
+        if (!list.length) {
+          $('#alert-list').html('<div class="alert alert-success mb-0"><i class="bi bi-check-circle me-1"></i>当前没有待处理的紧急/特急工单，一切正常。</div>')
+          return
+        }
+        $('#alert-list').html('<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+          '<th>工单号</th><th>紧急程度</th><th>情况描述</th><th>已等待</th><th>响应时限</th><th>状态</th></tr></thead><tbody>' +
+          list.map(function (o) {
+            var cls = o.overdue ? 'text-danger fw-bold' : 'text-warning fw-bold'
+            return '<tr class="' + (o.priority >= 2 ? 'urgent-row-super' : 'urgent-row') + '">' +
+              '<td class="fw-bold">' + esc(o.orderNo) + '</td>' +
+              '<td>' + C.priorityTag(o.priority) + '</td>' +
+              '<td class="small">' + esc(o.faultType) + ' · ' + esc(o.room) + '</td>' +
+              '<td class="' + cls + '">' + o.elapsedHours + ' 小时</td>' +
+              '<td>' + o.responseHours + ' 小时内</td>' +
+              '<td>' + (o.overdue
+                ? '<span class="badge bg-danger"><i class="bi bi-bell-fill me-1"></i>已超时·自动升级</span>'
+                : '<span class="badge bg-warning text-dark">待处理</span>') + '</td></tr>'
+          }).join('') + '</tbody></table></div>')
+      })
+    }
+
+    // ---------- 等级配置 ----------
+    function renderLevels() {
+      window.HL.api.priority.levels().then(function (levels) {
+        if (!levels.length) { $('#level-list').html(C.empty('暂无等级配置')); return }
+        $('#level-list').html('<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+          '<th>等级</th><th>响应时限</th><th>说明</th><th>状态</th><th class="text-end">操作</th></tr></thead><tbody>' +
+          levels.map(function (l) {
+            var builtin = ['URGENT', 'EMERGENCY', 'NORMAL'].indexOf(l.key) > -1
+            return '<tr><td><span class="badge rounded-pill" style="background:' + l.color + ';font-size:14px">' + esc(l.label) + '</span></td>' +
+              '<td class="fw-bold">' + l.responseHours + ' 小时</td>' +
+              '<td class="small text-secondary">' + esc(l.desc || '-') + '</td>' +
+              '<td>' + (l.enabled ? '<span class="badge bg-success">启用</span>' : '<span class="badge bg-secondary">停用</span>') + '</td>' +
+              '<td class="text-end">' +
+              '<button class="btn btn-sm btn-outline-primary" data-edit="' + esc(l.key) + '"' +
+              ' data-label="' + esc(l.label) + '" data-hours="' + l.responseHours + '" data-color="' + esc(l.color) + '"' +
+              ' data-desc="' + esc(l.desc || '') + '" data-enabled="' + (l.enabled ? '1' : '0') + '">编辑</button> ' +
+              (builtin ? '' : '<button class="btn btn-sm btn-outline-danger" data-del="' + esc(l.key) + '">删除</button>') +
+              '</td></tr>'
+          }).join('') + '</tbody></table></div>')
+      })
+    }
+    // 编辑：数据取自按钮 data-*（后端/前端模式一致）
+    $(document).on('click', '[data-edit]', function () {
+      var d = $(this).data()
+      $('#lm-key').val(d.edit); $('#lm-title').text('编辑等级：' + d.label)
+      $('#lm-label').val(d.label); $('#lm-hours').val(d.hours); $('#lm-color').val(d.color)
+      $('#lm-desc').val(d.desc); $('#lm-enabled').prop('checked', String(d.enabled) === '1')
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('levelModal')).show()
+    })
+    $(document).on('click', '[data-del]', function () {
+      var key = $(this).data('del')
+      if (!confirm('确认删除该等级？')) return
+      window.HL.api.priority.removeLevel(key).then(function () {
+        window.HL.toast('已删除', 'success'); renderLevels()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+    // 新增等级：打开前清空表单
+    $('[data-bs-target="#levelModal"]').on('click', function () {
+      $('#lm-key').val(''); $('#lm-title').text('新增等级')
+      $('#lm-label').val(''); $('#lm-hours').val(4); $('#lm-color').val('#f56c6c')
+      $('#lm-desc').val(''); $('#lm-enabled').prop('checked', true)
+    })
+
+    $('#lm-save').on('click', function () {
+      var key = $('#lm-key').val()
+      var payload = {
+        label: $('#lm-label').val().trim(),
+        responseHours: $('#lm-hours').val(),
+        color: $('#lm-color').val(),
+        desc: $('#lm-desc').val().trim(),
+        enabled: $('#lm-enabled').prop('checked')
+      }
+      var p = key
+        ? window.HL.api.priority.updateLevel({ key: key, patch: payload })
+        : window.HL.api.priority.createLevel(payload)
+      p.then(function () {
+        window.HL.toast('保存成功', 'success')
+        bootstrap.Modal.getInstance(document.getElementById('levelModal')).hide()
+        renderLevels()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+
+    // ---------- 规则 ----------
+    function renderRules() {
+      window.HL.api.priority.rules().then(function (rules) {
+        $('#rule-list').html(rules.map(function (r) {
+          return '<div class="col-md-6"><div class="hl-notice-card"><div class="fw-bold"><i class="bi bi-check2-circle text-success me-1"></i>' + esc(r.title) + '</div>' +
+            '<div class="small text-secondary mt-1">' + esc(r.desc) + '</div></div></div>'
+        }).join(''))
+      })
+    }
+
+    renderAlerts()
+    renderLevels()
+    renderRules()
+  })
+  </script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>登录 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
+  <link rel="stylesheet" href="assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="assets/css/main.css?v=4aa938-mxrarq40">
+</head>
+<body class="auth-wrap">
+  <div class="auth-shell">
+  <div class="auth-side d-none d-lg-flex">
+    <div class="auth-side-brand"><span class="brand-logo" style="width:42px;height:42px;font-size:20px"><i class="bi bi-droplet-half"></i></span> 湖畔林语 · 智慧后勤管理平台</div>
+    <h2>一个平台<br>管好一座小区</h2>
+    <p class="auth-side-sub">报修工单 · 设备巡检 · 消防安全 · 保安巡逻 · 车辆出入 · 绿化养护 · 业主档案</p>
+    <ul class="auth-side-points">
+      <li><i class="bi bi-buildings"></i><span><b>35 栋</b>住宅楼全量在线，首页小区平面图一目了然</span></li>
+      <li><i class="bi bi-cpu"></i><span><b>水 · 电 · 电梯 · 消防</b> 台账、巡检、维保、年检闭环管控</span></li>
+      <li><i class="bi bi-people"></i><span><b>8 类角色</b>协同：管理员、后勤、接线员、维修、保安、绿化、设备、业主</span></li>
+      <li><i class="bi bi-camera"></i><span>每张工单<b>现场照片留痕</b>，全过程可追溯、可评价</span></li>
+    </ul>
+    <div class="auth-side-foot"><i class="bi bi-telephone me-1"></i>服务热线 0792-8888666 · 应急热线 0792-8110119</div>
+  </div>
+  <div class="auth-card">
+    <div class="auth-logo">
+      <span class="brand-logo" style="width:44px;height:44px;font-size:22px"><i class="bi bi-droplet-half"></i></span><br>
+      湖畔林语后勤管理平台
+    </div>
+
+    <form id="login-form">
+      <div class="mb-3">
+        <label class="form-label">用户名</label>
+        <div class="input-group">
+          <span class="input-group-text"><i class="bi bi-person"></i></span>
+          <input type="text" class="form-control" id="username" placeholder="请输入用户名" autocomplete="username" required>
+        </div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">密码</label>
+        <div class="input-group">
+          <span class="input-group-text"><i class="bi bi-lock"></i></span>
+          <input type="password" class="form-control" id="password" placeholder="请输入密码" autocomplete="current-password" required>
+        </div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">验证码 <span class="text-danger">*</span></label>
+        <div class="input-group">
+          <span class="input-group-text"><i class="bi bi-shield-check"></i></span>
+          <input type="text" class="form-control" id="captcha" placeholder="请输入计算结果" autocomplete="off" required>
+          <button type="button" class="btn btn-outline-secondary" id="btn-captcha" style="min-width:110px">加载中…</button>
+        </div>
+      </div>
+      <button class="btn btn-primary w-100 py-2 fw-bold" id="btn-login" type="submit">登 录</button>
+    </form>
+
+    <div class="text-center mt-3 small">
+      <span class="text-secondary">还没有账号？</span><a href="register.html">业主注册</a>
+      <span class="mx-2 text-secondary">|</span><a href="index.html">返回首页</a>
+    </div>
+
+    <hr>
+    <div class="small fw-bold text-secondary mb-2">演示账号（点击自动填充）</div>
+    <div id="demo-accounts" class="d-flex flex-wrap gap-1"></div>
+  </div>
+  </div>
+
+  <script src="assets/vendor/jquery/jquery.min.js"></script>
+  <script src="assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    var esc = window.HL.escapeHtml
+
+    // 演示账号
+    $('#demo-accounts').html(window.HL.DEMO_ACCOUNTS.map(function (a) {
+      var roleInfo = window.HL.DICT.role[a.role] || { label: a.role, color: '#64748b' }
+      var shortName = (a.name || '').indexOf('·') > -1 ? (a.name || '').split('·').pop() : (a.name || a.username)
+      var showName = shortName && shortName !== roleInfo.label
+      return '<button type="button" class="btn btn-sm btn-outline-secondary demo-account-btn" data-u="' + esc(a.username) + '" data-p="' + esc(a.password) + '" title="点击填充：' + esc(a.username) + ' / ' + esc(a.password) + '">' +
+        '<span class="badge me-1" style="background:' + roleInfo.color + '">' + esc(roleInfo.label) + '</span>' +
+        (showName ? esc(shortName) : '') + '</button>'
+    }).join(''))
+
+    // 演示账号按钮悬停提示 + 当前选中高亮
+    $(document).on('click', '.demo-account-btn', function () {
+      $('.demo-account-btn').removeClass('active')
+      $(this).addClass('active')
+      window.HL.toast('已填充：' + $(this).attr('title').replace('点击填充：', ''), 'info', 1800)
+    })
+
+    $(document).on('click', '.demo-account-btn', function () {
+      $('#username').val($(this).data('u'))
+      $('#password').val($(this).data('p'))
+    })
+
+    // 注册成功提示
+    var params = new URLSearchParams(location.search)
+    if (params.get('registered')) {
+      window.HL.toast && window.HL.toast('注册成功，请登录', 'success')
+    }
+
+    // 验证码：加载 / 点击刷新
+    function loadCaptcha() {
+      window.HL.api.auth.captcha().then(function (res) {
+        $('#btn-captcha').text(res.question).data('loaded', true)
+      }).catch(function () { $('#btn-captcha').text('点击加载') })
+    }
+    $('#btn-captcha').on('click', loadCaptcha)
+    loadCaptcha()
+
+    // 登录
+    $('#login-form').on('submit', function (e) {
+      e.preventDefault()
+      var btn = $('#btn-login')
+      btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>登录中...')
+      window.HL.api.auth.login({
+        username: $('#username').val().trim(),
+        password: $('#password').val(),
+        captcha: $('#captcha').val().trim()
+      }).then(function () {
+        window.HL.toast && window.HL.toast('登录成功', 'success')
+        var redirect = params.get('redirect')
+        var user = window.HL.currentUser()
+        // 仅允许跳转本站页面
+        setTimeout(function () {
+          if (redirect && redirect.indexOf('.html') > -1) location.href = redirect
+          else location.href = window.HL.homeOf(user.role)
+        }, 300)
+      }).catch(function (err) {
+        window.HL.toast && window.HL.toast(err.message, 'danger')
+        btn.prop('disabled', false).text('登 录')
+        loadCaptcha()
+      })
+    })
+  })
+  </script>
+</body>
+</html>

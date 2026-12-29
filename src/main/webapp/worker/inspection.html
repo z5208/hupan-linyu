@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我的巡检 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+</head>
+<body data-roles="worker,equipment" data-title="我的巡检">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 统计卡片 -->
+        <div class="row g-3 mb-3" id="my-stats">
+          <div class="col-12 text-secondary small py-2"><span class="spinner-border spinner-border-sm me-2"></span>正在加载我的巡检数据…</div>
+        </div>
+
+        <!-- 待执行计划 -->
+        <div class="hl-card">
+          <div class="hl-card-title">
+            <i class="bi bi-clipboard2-pulse text-primary"></i>待执行巡检计划
+            <span class="badge bg-light text-secondary border ms-1" id="my-plan-count"></span>
+            <span class="ms-auto small fw-normal text-secondary d-none d-md-inline" id="my-scope"></span>
+          </div>
+          <div class="hl-toolbar">
+            <select class="form-select form-select-sm" id="my-status" style="width:150px" aria-label="按到期状态筛选计划">
+              <option value="">全部状态</option>
+              <option value="overdue">已超期</option>
+              <option value="today">今日</option>
+              <option value="upcoming">后续（未到期）</option>
+              <option value="disabled">已停用</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-my-refresh"><i class="bi bi-arrow-clockwise me-1"></i>刷新</button>
+            <span class="small text-secondary ms-auto d-none d-sm-inline"><i class="bi bi-info-circle me-1"></i>巡检异常将自动生成维保工单并通知设备责任人</span>
+          </div>
+          <div id="my-plans">
+            <div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-2"></span>待执行计划加载中…</div>
+          </div>
+        </div>
+
+        <!-- 最近巡检记录 -->
+        <div class="hl-card">
+          <div class="hl-card-title">
+            <i class="bi bi-journal-check text-primary"></i>最近巡检记录
+            <span class="badge bg-light text-secondary border ms-1" id="my-record-count"></span>
+            <span class="ms-auto small fw-normal text-secondary d-none d-md-inline" id="my-record-scope">按检查时间倒序 · 最近 20 条</span>
+          </div>
+          <div id="my-records">
+            <div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-2"></span>巡检记录加载中…</div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 立即巡检 Modal -->
+  <div class="modal fade" id="inspectModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-clipboard2-pulse me-1"></i>立即巡检</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-light border small mb-3" id="wi-info"></div>
+          <div class="mb-3">
+            <label class="form-label d-block">巡检结果 <span class="text-danger">*</span></label>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="wi-result" id="wi-result-normal" value="正常" checked>
+              <label class="form-check-label text-success fw-semibold" for="wi-result-normal"><i class="bi bi-check-circle me-1"></i>正常</label>
+            </div>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="wi-result" id="wi-result-abnormal" value="异常">
+              <label class="form-check-label text-danger fw-semibold" for="wi-result-abnormal"><i class="bi bi-exclamation-triangle me-1"></i>异常</label>
+            </div>
+          </div>
+          <div class="alert alert-warning small py-2 d-none" id="wi-abnormal-hint">
+            <i class="bi bi-exclamation-triangle me-1"></i>选择“异常”后：设备将自动置为“维修中”，并生成一条待处理维保工单，同时给设备责任人发送站内消息。
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="wi-remark">巡检备注</label>
+            <textarea class="form-control" id="wi-remark" rows="3" maxlength="300" placeholder="记录巡检情况，如运行参数、异常现象等（异常时建议填写具体现象）"></textarea>
+          </div>
+          <div class="mb-0">
+            <label class="form-label" for="wi-photos">现场照片（可选）</label>
+            <input type="file" class="form-control form-control-sm" id="wi-photos" accept="image/*" multiple>
+            <div class="form-text">最多 6 张，单张不超过 10MB；选择后自动上传，保存巡检时随记录一并提交。</div>
+            <div class="d-flex flex-wrap gap-2 mt-2" id="wi-photo-box"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="wi-submit"><i class="bi bi-check2-circle me-1"></i>提交巡检</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/api/facility.js"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    'use strict'
+    var C = window.HL.C, esc = window.HL.escapeHtml, D = window.HL.DICT, fmt = window.HL.fmt
+    var api = window.HL.api.facility
+    var user = window.HL.currentUser() || {}
+    var isWorker = user.role === 'worker'
+    var scopeLabel = (D.role[user.role] && D.role[user.role].label) || user.role || '当前账号'
+    var myData = { plans: [], records: [], todayCount: 0, overdueCount: 0, completedCount: 0 }
+    var inspectPlan = null
+    var photos = []
+    var pendingUploads = 0
+
+    // ---------- 通用小工具 ----------
+    function openModal(id) {
+      bootstrap.Modal.getOrCreateInstance(document.getElementById(id)).show()
+    }
+    function closeModal(id) {
+      var el = document.getElementById(id)
+      var m = el ? bootstrap.Modal.getInstance(el) : null
+      if (m) m.hide()
+    }
+    function errBox(msg) {
+      return '<div class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0">' +
+        '<span><i class="bi bi-exclamation-triangle me-1"></i>' + esc(msg || '加载失败，请稍后重试') + '</span>' +
+        '<button type="button" class="btn btn-sm btn-outline-danger" data-retry="my">重试</button></div>'
+    }
+    function loadingBox(text) {
+      return '<div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-2"></span>' + esc(text || '加载中…') + '</div>'
+    }
+    function findPlan(id) {
+      for (var i = 0; i < myData.plans.length; i++) {
+        if (Number(myData.plans[i].id) === Number(id)) return myData.plans[i]
+      }
+      return null
+    }
+    function freqLabel(f) { return D.inspectionFreq[f] || f || '-' }
+    function resultBadge(r) {
+      if (r === '异常') return '<span class="badge bg-danger">异常</span>'
+      return '<span class="badge bg-success">正常</span>'
+    }
+    function dueBadge(p) {
+      if (!Number(p.enabled)) return '<span class="badge bg-secondary">已停用</span>'
+      if (p.dueStatus === 'overdue') return '<span class="badge bg-danger">已超期</span>' + (Number(p.overdueDays) > 0 ? ' <span class="small text-danger">超 ' + Number(p.overdueDays) + ' 天</span>' : '')
+      if (p.dueStatus === 'today') return '<span class="badge bg-warning text-dark">今日</span>'
+      return '<span class="badge bg-success">正常</span>'
+    }
+    function dueColor(p) {
+      if (!Number(p.enabled)) return '#94a3b8'
+      if (p.dueStatus === 'overdue') return '#dc2626'
+      if (p.dueStatus === 'today') return '#f59e0b'
+      return '#16a34a'
+    }
+
+    // ---------- 加载巡检台 ----------
+    function loadMy() {
+      $('#my-stats').html('<div class="col-12 text-secondary small py-2"><span class="spinner-border spinner-border-sm me-2"></span>正在加载我的巡检数据…</div>')
+      $('#my-plans').html(loadingBox('待执行计划加载中…'))
+      $('#my-records').html(loadingBox('巡检记录加载中…'))
+      return api.inspection.my().then(function (data) {
+        myData = data || {}
+        myData.plans = myData.plans || []
+        myData.records = myData.records || []
+        renderStats()
+        renderPlans()
+        renderRecords()
+      }).catch(function (err) {
+        var msg = err.message || '未知错误'
+        $('#my-stats').html('<div class="col-12">' + errBox('巡检台数据加载失败：' + msg) + '</div>')
+        $('#my-plans').html(errBox('待执行计划加载失败：' + msg))
+        $('#my-records').html(errBox('巡检记录加载失败：' + msg))
+        $('#my-plan-count').text('')
+        $('#my-record-count').text('')
+        window.HL.toast(msg, 'danger')
+      })
+    }
+    function renderStats() {
+      var extra = isWorker ? '本人负责的启用巡检计划' : '全部启用巡检计划'
+      $('#my-stats').html(
+        '<div class="col-12 col-md-4">' + C.statCard({ title: '今日待巡', value: Number(myData.todayCount || 0), icon: 'bi-calendar-check', color: 'stat-card--cyan', extra: extra }) + '</div>' +
+        '<div class="col-6 col-md-4">' + C.statCard({ title: '已超期', value: Number(myData.overdueCount || 0), icon: 'bi-exclamation-triangle', color: 'stat-card--red', extra: '已超过下次巡检日期，请尽快补巡' }) + '</div>' +
+        '<div class="col-6 col-md-4">' + C.statCard({ title: '累计完成', value: Number(myData.completedCount || 0), icon: 'bi-check2-circle', color: 'stat-card--green', extra: isWorker ? '本人执行的巡检记录' : '全部巡检记录' }) + '</div>'
+      )
+      $('#my-scope').text('当前身份：' + scopeLabel + (isWorker ? ' · 仅显示分配给自己的计划' : ' · 显示全部巡检计划'))
+      $('#my-record-scope').text((isWorker ? '仅本人执行' : '全部执行人') + ' · 按检查时间倒序 · 最近 20 条')
+    }
+    function filteredPlans() {
+      var st = $('#my-status').val() || ''
+      return myData.plans.filter(function (p) {
+        if (st === 'disabled') return !Number(p.enabled)
+        if (st === 'overdue') return !!Number(p.enabled) && p.dueStatus === 'overdue'
+        if (st === 'today') return !!Number(p.enabled) && p.dueStatus === 'today'
+        if (st === 'upcoming') return !!Number(p.enabled) && p.dueStatus === 'upcoming'
+        return true
+      })
+    }
+    function renderPlans() {
+      var list = filteredPlans()
+      $('#my-plan-count').text('共 ' + list.length + ' 条')
+      if (!list.length) {
+        var hint
+        if (!myData.plans.length) {
+          hint = isWorker ? '当前没有分配给你的启用巡检计划，请联系后勤管理员配置' : '当前没有启用中的巡检计划，可前往“巡检管理”新增'
+        } else {
+          hint = '可调整上方状态筛选条件'
+        }
+        $('#my-plans').html(C.empty('暂无待执行巡检计划', hint))
+        return
+      }
+      var cards = list.map(function (p) {
+        var enabled = Number(p.enabled) === 1
+        var ownerLine = (!isWorker && p.ownerName) ? '<span class="ms-2"><i class="bi bi-person me-1"></i>' + esc(p.ownerName) + '</span>' : ''
+        return '<div class="col-md-6 col-xl-4">' +
+          '<div class="hl-card h-100 mb-0 d-flex flex-column" style="border-left:4px solid ' + dueColor(p) + '">' +
+            '<div class="d-flex justify-content-between align-items-start gap-2">' +
+              '<div class="fw-bold"><i class="bi bi-cpu me-1 text-primary"></i>' + esc(p.equipmentName || '-') + '</div>' +
+              '<div class="text-nowrap">' + dueBadge(p) + '</div>' +
+            '</div>' +
+            '<div class="mt-2"><i class="bi bi-list-check me-1 text-secondary"></i>' + esc(p.checkItem || '-') + '</div>' +
+            '<div class="small text-secondary mt-2"><i class="bi bi-arrow-repeat me-1"></i>频次：' + esc(freqLabel(p.frequency)) + '<span class="ms-2"><i class="bi bi-calendar3 me-1"></i>下次巡检：' + esc(p.nextDate || '-') + '</span></div>' +
+            '<div class="small text-secondary mt-1"><i class="bi bi-person me-1"></i>责任人：' + (p.ownerName ? esc(p.ownerName) : '未指定') + ownerLine + '</div>' +
+            '<div class="mt-auto pt-3 d-flex justify-content-end">' +
+              (enabled
+                ? '<button type="button" class="btn btn-sm btn-primary" data-inspect="' + esc(p.id) + '"><i class="bi bi-play-fill me-1"></i>立即巡检</button>'
+                : '<button type="button" class="btn btn-sm btn-secondary" disabled title="计划已停用，请由管理员启用"><i class="bi bi-slash-circle me-1"></i>已停用</button>') +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      }).join('')
+      $('#my-plans').html('<div class="row g-3">' + cards + '</div>')
+    }
+    function photoThumbs(list) {
+      if (!list || !list.length) return ''
+      var shown = list.slice(0, 3).map(function (u) {
+        var url = window.HL.fileUrl(u)
+        return '<a href="' + esc(url) + '" target="_blank" rel="noopener" title="查看大图"><img src="' + esc(url) + '" alt="巡检照片" class="rounded border" style="width:36px;height:28px;object-fit:cover"></a>'
+      }).join('')
+      if (list.length > 3) shown += '<span class="small text-secondary">+' + (list.length - 3) + '</span>'
+      return '<div class="d-flex flex-wrap gap-1 mt-1">' + shown + '</div>'
+    }
+    function renderRecords() {
+      var list = myData.records || []
+      $('#my-record-count').text('最近 ' + list.length + ' 条')
+      if (!list.length) {
+        $('#my-records').html(C.empty('暂无巡检记录', '完成一次巡检后，记录会显示在这里'))
+        return
+      }
+      var rows = list.map(function (r) {
+        return '<tr>' +
+          '<td class="text-nowrap small">' + esc(fmt.datetime(r.checkTime)) + '</td>' +
+          '<td class="fw-semibold">' + esc(r.equipmentName || '-') + '</td>' +
+          '<td class="small">' + esc(r.checkItem || '-') + '</td>' +
+          '<td class="text-nowrap">' + esc(r.inspectorName || '-') + '</td>' +
+          '<td>' + resultBadge(r.result) + '</td>' +
+          '<td class="small" style="max-width:280px"><div>' + (r.remark ? esc(r.remark) : '<span class="text-secondary">-</span>') + '</div>' + photoThumbs(r.photos) + '</td>' +
+          '</tr>'
+      }).join('')
+      $('#my-records').html(
+        '<div class="table-responsive"><table class="table table-hover align-middle mb-0">' +
+        '<thead class="table-light"><tr><th>时间</th><th>设备</th><th>检查项</th><th>执行人</th><th>结果</th><th>备注</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div>'
+      )
+    }
+
+    // ---------- 立即巡检 ----------
+    function renderPhotoBox() {
+      var html = photos.map(function (p, i) {
+        var url = window.HL.fileUrl(p)
+        return '<div class="position-relative">' +
+          '<a href="' + esc(url) + '" target="_blank" rel="noopener"><img src="' + esc(url) + '" class="hl-photo" alt="巡检照片' + (i + 1) + '"></a>' +
+          '<button type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0 py-0 px-1 lh-1" data-rm-photo="' + i + '" aria-label="移除照片" title="移除">×</button>' +
+          '</div>'
+      }).join('')
+      if (pendingUploads > 0) {
+        html += '<div class="d-flex align-items-center text-secondary small"><span class="spinner-border spinner-border-sm me-2"></span>照片上传中…</div>'
+      }
+      $('#wi-photo-box').html(html)
+    }
+    function updateAbnormalHint() {
+      var abnormal = $('input[name="wi-result"]:checked').val() === '异常'
+      $('#wi-abnormal-hint').toggleClass('d-none', !abnormal)
+    }
+    function openInspect(plan) {
+      if (!Number(plan.enabled)) { window.HL.toast('该巡检计划已停用，无法执行巡检', 'warning'); return }
+      inspectPlan = plan
+      photos = []
+      pendingUploads = 0
+      $('#wi-info').html(
+        '<div class="fw-semibold">' + esc(plan.equipmentName || '-') + ' <span class="text-secondary fw-normal">· ' + esc(plan.checkItem || '-') + '</span></div>' +
+        '<div class="mt-1">频次：' + esc(freqLabel(plan.frequency)) + ' · 下次巡检日期：' + esc(plan.nextDate || '-') + ' · 责任人：' + (plan.ownerName ? esc(plan.ownerName) : '未指定') + '</div>'
+      )
+      $('#wi-result-normal').prop('checked', true)
+      $('#wi-remark').val('')
+      $('#wi-photos').val('')
+      renderPhotoBox()
+      updateAbnormalHint()
+      openModal('inspectModal')
+    }
+    $(document).on('click', '[data-inspect]', function () {
+      var plan = findPlan($(this).data('inspect'))
+      if (!plan) { window.HL.toast('未找到该巡检计划，请刷新后重试', 'warning'); return }
+      openInspect(plan)
+    })
+    $('input[name="wi-result"]').on('change', updateAbnormalHint)
+    $('#wi-photos').on('change', function () {
+      var input = this
+      var files = Array.prototype.slice.call(input.files || [])
+      files.forEach(function (file) {
+        if (photos.length + pendingUploads >= 6) {
+          window.HL.toast('最多上传 6 张照片', 'warning')
+          return
+        }
+        pendingUploads++
+        window.HL.api.upload.upload(file, 'inspection').then(function (res) {
+          if (res && res.url) {
+            photos.push(res.url)
+          } else {
+            window.HL.toast('照片上传未返回地址，请重试', 'warning')
+          }
+        }).catch(function (err) {
+          window.HL.toast('照片上传失败：' + (err.message || '未知错误'), 'danger')
+        }).then(function () {
+          pendingUploads = Math.max(0, pendingUploads - 1)
+          renderPhotoBox()
+        })
+      })
+      input.value = ''
+      renderPhotoBox()
+    })
+    $(document).on('click', '[data-rm-photo]', function () {
+      var idx = Number($(this).data('rm-photo'))
+      if (!isNaN(idx)) photos.splice(idx, 1)
+      renderPhotoBox()
+    })
+    $('#wi-submit').on('click', function () {
+      if (!inspectPlan) { window.HL.toast('巡检信息已失效，请关闭弹窗重试', 'warning'); return }
+      if (pendingUploads > 0) { window.HL.toast('照片仍在上传中，请稍候再提交', 'warning'); return }
+      var result = $('input[name="wi-result"]:checked').val() || '正常'
+      var remark = $.trim($('#wi-remark').val())
+      var $btn = $(this)
+      $btn.prop('disabled', true)
+      api.inspection.save({
+        planId: inspectPlan.id,
+        result: result,
+        remark: remark,
+        photos: photos.slice()
+      }).then(function (res) {
+        window.HL.toast((res && res.message) || '巡检记录已保存', 'success', 3600)
+        closeModal('inspectModal')
+        loadMy()
+      }).catch(function (err) {
+        window.HL.toast(err.message || '提交巡检失败', 'danger')
+      }).then(function () { $btn.prop('disabled', false) })
+    })
+
+    // ---------- 筛选 / 刷新 / 重试 ----------
+    $('#my-status').on('change', renderPlans)
+    $('#btn-my-refresh').on('click', loadMy)
+    $(document).on('click', '[data-retry]', function () { if ($(this).data('retry') === 'my') loadMy() })
+
+    // ---------- 初始化 ----------
+    loadMy()
+  })
+  </script>
+</body>
+</html>

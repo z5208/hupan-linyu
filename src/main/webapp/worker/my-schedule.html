@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我的排班 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+</head>
+<body data-roles="worker" data-title="我的排班">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-calendar-check text-primary"></i>我的值班排班（班次：早班 / 晚班 / 夜班 · 突发情况优先通知当班人员）</div>
+          <div class="row g-2 mb-3" id="my-shift-summary"></div>
+          <div id="my-week-grid"></div>
+        </div>
+
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-list-ul text-primary"></i>排班明细</div>
+          <div id="my-schedule-list"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    var esc = window.HL.escapeHtml, fmt = window.HL.fmt
+    var SHIFTS = window.HL.DICT.shifts
+    var SHIFT_COLORS = { MORNING: '#0e7490', EVENING: '#d97706', NIGHT: '#475569' }
+    var user = window.HL.currentUser()
+    var worker = { id: 0, name: user.name }
+
+    window.HL.api.worker.me().then(function (w) {
+      if (w) { worker = w }
+      render()
+    }).catch(function (err) {
+      window.HL.toast(err.message || '加载维修人员档案失败', 'danger')
+    })
+
+    function dstr(d) {
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+    }
+
+    function render() {
+      window.HL.api.schedule.mySchedule(worker.id).then(function (list) {
+        // 班次统计
+        var count = { MORNING: 0, EVENING: 0, NIGHT: 0 }
+        var todayStr = dstr(new Date())
+        var todayShift = list.find(function (s) { return s.date === todayStr })
+        list.forEach(function (s) { if (count[s.shift] !== undefined) count[s.shift]++ })
+        $('#my-shift-summary').html(
+          '<div class="col-md-3"><div class="hl-notice-card text-center"><div class="small text-secondary">近 8 天班次总数</div><div class="fs-4 fw-bold">' + list.length + ' 次</div></div></div>' +
+          '<div class="col-md-3"><div class="hl-notice-card text-center"><div class="small text-secondary">早班</div><div class="fs-4 fw-bold" style="color:#0e7490">' + count.MORNING + ' 次</div></div></div>' +
+          '<div class="col-md-3"><div class="hl-notice-card text-center"><div class="small text-secondary">晚班</div><div class="fs-4 fw-bold" style="color:#d97706">' + count.EVENING + ' 次</div></div></div>' +
+          '<div class="col-md-3"><div class="hl-notice-card text-center"><div class="small text-secondary">夜班</div><div class="fs-4 fw-bold" style="color:#475569">' + count.NIGHT + ' 次</div></div></div>'
+        )
+
+        // 今日状态
+        var todayHtml = todayShift
+          ? '<div class="alert alert-success mb-3"><i class="bi bi-bell-fill me-1"></i>今日（' + todayStr + '）您值班：<b>' + SHIFTS[todayShift.shift].label + '</b>（' + SHIFTS[todayShift.shift].time + '），如遇突发情况（水管爆裂/电梯困人/漏电）请第一时间响应。</div>'
+          : '<div class="alert alert-secondary mb-3"><i class="bi bi-info-circle me-1"></i>今日（' + todayStr + '）您未排班。</div>'
+
+        // 周视图（接下来 7 天）
+        var days = []
+        var today = new Date()
+        today.setHours(0, 0, 0, 0)
+        for (var i = 0; i < 7; i++) {
+          var d = new Date(today)
+          d.setDate(today.getDate() + i)
+          days.push(d)
+        }
+        var grid = '<div class="hl-week-grid"><div></div>' + days.map(function (d) {
+          var ds = dstr(d)
+          var wd = ['一', '二', '三', '四', '五', '六', '日'][d.getDay() === 0 ? 6 : d.getDay() - 1]
+          var s = list.find(function (x) { return x.date === ds })
+          return '<div class="cell' + (ds === todayStr ? ' today' : '') + '"><div class="w-day">' + (d.getMonth() + 1) + '/' + d.getDate() + ' 周' + wd + '</div>' +
+            (s ? '<div class="hl-shift-chip mt-1" style="background:' + SHIFT_COLORS[s.shift] + '">' + SHIFTS[s.shift].label + '</div>' : '<div class="small text-secondary mt-1">休息</div>') +
+            '</div>'
+        }).join('') + '</div>'
+        // 班次行
+        var rows = ''
+        Object.keys(SHIFTS).forEach(function (sk) {
+          rows += '<div class="d-flex align-items-center small text-secondary fw-bold"><i class="bi bi-clock me-1"></i>' + SHIFTS[sk].label + '</div><div class="d-flex gap-2">' +
+            days.map(function (d) {
+              var ds = dstr(d)
+              var s = list.find(function (x) { return x.date === ds && x.shift === sk })
+              return '<div class="cell" style="min-width:120px;flex:1">' + (s ? '<span class="badge" style="background:' + SHIFT_COLORS[sk] + '">' + esc(s.workerName) + '</span>' : '') + '</div>'
+            }).join('') + '</div>'
+        })
+        $('#my-week-grid').html(todayHtml + grid + '<div class="mt-2">' + rows + '</div>')
+
+        // 明细
+        var sorted = list.slice().sort(function (a, b) { return a.date.localeCompare(b.date) })
+        $('#my-schedule-list').html(sorted.length
+          ? '<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+            '<th>日期</th><th>班次</th><th>时间</th><th>状态</th><th>联系电话</th></tr></thead><tbody>' +
+            sorted.map(function (s) {
+              var isToday = s.date === todayStr
+              return '<tr><td class="fw-bold">' + esc(s.date) + (isToday ? ' <span class="badge bg-warning text-dark">今天</span>' : '') + '</td>' +
+                '<td><span class="badge" style="background:' + SHIFT_COLORS[s.shift] + '">' + SHIFTS[s.shift].label + '</span></td>' +
+                '<td class="small text-secondary">' + SHIFTS[s.shift].time + '</td>' +
+                '<td>' + (s.adjusted ? '<span class="badge bg-warning text-dark">已调班</span>' : (s.note === '临时加派' ? '<span class="badge bg-info text-dark">临时加派</span>' : '<span class="badge bg-success">正常</span>')) + '</td>' +
+                '<td>' + esc(s.phone || '-') + '</td></tr>'
+            }).join('') + '</tbody></table></div>'
+          : window.HL.C.empty('暂无排班记录'))
+      })
+    }
+
+    // 首次渲染由上面的 worker.me() 回调触发
+  })
+  </script>
+</body>
+</html>

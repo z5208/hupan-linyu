@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>绿化养护 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+  <style>
+    .green-pane { display: none; }
+    .green-pane.active { display: block; }
+    table.green-table tr.row-overdue td { background: #fff5f5 !important; }
+    .green-photo-link { display: inline-block; margin: 2px 5px 2px 0; }
+    .green-photo-link img { width: 76px; height: 54px; object-fit: cover; border-radius: 7px; border: 1px solid #e2e8f0; }
+    .photo-chip { position: relative; width: 78px; }
+    .photo-chip img { width: 78px; height: 58px; object-fit: cover; border-radius: 8px; border: 1px solid #e2e8f0; }
+    .photo-chip .rm { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; padding: 0; background-color: #fff; border-radius: 50%; box-shadow: 0 1px 5px rgba(15, 23, 42, .3); background-size: 10px; opacity: 1; }
+    .green-table td { vertical-align: middle; }
+    @media (max-width: 575.98px) {
+      .hl-card { padding: 14px 12px; }
+      .green-photo-link img { width: 64px; height: 46px; }
+    }
+  </style>
+</head>
+<body data-roles="logistics,sysadmin" data-title="绿化养护">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 统计卡 -->
+        <div class="row g-3 mb-2" id="green-stats"></div>
+
+        <!-- 工作台（tabs：区域台账 / 养护任务 / 养护记录） -->
+        <div class="hl-card">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="hl-card-title mb-0"><i class="bi bi-tree-fill text-success"></i>绿化养护工作台</div>
+            <div class="btn-group btn-group-sm" role="tablist" id="green-tabs">
+              <button type="button" class="btn btn-outline-primary active" data-pane="area"><i class="bi bi-map me-1"></i>绿化区域台账</button>
+              <button type="button" class="btn btn-outline-primary" data-pane="task"><i class="bi bi-list-task me-1"></i>养护任务</button>
+              <button type="button" class="btn btn-outline-primary" data-pane="record"><i class="bi bi-journal-check me-1"></i>养护记录</button>
+            </div>
+          </div>
+
+          <!-- ① 绿化区域台账 -->
+          <div class="green-pane active" id="pane-area">
+            <div class="hl-toolbar">
+              <input type="search" class="form-control form-control-sm" style="width:260px;max-width:100%" id="area-keyword" placeholder="搜索区域名称 / 位置 / 植物 / 责任人">
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="area-refresh" title="刷新"><i class="bi bi-arrow-clockwise"></i></button>
+              <button type="button" class="btn btn-sm btn-primary ms-auto" id="btn-area-add"><i class="bi bi-plus-lg me-1"></i>新增区域</button>
+            </div>
+            <div id="area-list"></div>
+          </div>
+
+          <!-- ② 养护任务 -->
+          <div class="green-pane" id="pane-task">
+            <div class="hl-toolbar">
+              <select class="form-select form-select-sm" style="width:130px" id="task-filter-status">
+                <option value="">全部状态</option>
+                <option value="0">待执行</option>
+                <option value="1">进行中</option>
+                <option value="2">已完成</option>
+              </select>
+              <input type="date" class="form-control form-control-sm" style="width:150px" id="task-filter-date" title="按计划日期筛选">
+              <input type="search" class="form-control form-control-sm" style="width:220px;max-width:100%" id="task-keyword" placeholder="搜索任务 / 区域 / 责任人 / 类型">
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="task-refresh" title="刷新"><i class="bi bi-arrow-clockwise"></i></button>
+              <button type="button" class="btn btn-sm btn-primary ms-auto" id="btn-task-add"><i class="bi bi-plus-lg me-1"></i>新增任务</button>
+            </div>
+            <div class="small text-secondary mb-2"><i class="bi bi-info-circle me-1"></i>超期未完成的任务整行标红；完成后由执行人填写打卡记录，任务状态自动置为“已完成”。</div>
+            <div id="task-list"></div>
+          </div>
+
+          <!-- ③ 养护记录 -->
+          <div class="green-pane" id="pane-record">
+            <div class="hl-toolbar">
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="record-refresh"><i class="bi bi-arrow-clockwise me-1"></i>刷新记录</button>
+              <span class="small text-secondary">按打卡时间倒序，最多展示最近 50 条</span>
+            </div>
+            <div id="record-filter-tip"></div>
+            <div id="record-list"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 新增/编辑绿化区域 Modal -->
+  <div class="modal fade" id="areaModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title" id="area-modal-title"><i class="bi bi-tree me-1 text-success"></i>新增绿化区域</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="af-id">
+          <div class="row g-2">
+            <div class="col-md-7">
+              <label class="form-label" for="af-name">区域名称 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="af-name" maxlength="80" placeholder="如：中心花园">
+            </div>
+            <div class="col-md-5">
+              <label class="form-label" for="af-status">养护状态</label>
+              <select class="form-select" id="af-status">
+                <option value="良好">良好</option>
+                <option value="一般">一般</option>
+                <option value="需养护">需养护</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="af-location">位置</label>
+              <input type="text" class="form-control" id="af-location" maxlength="120" placeholder="如：小区中心 / 5号楼北侧">
+            </div>
+            <div class="col-md-5">
+              <label class="form-label" for="af-area">面积（㎡）</label>
+              <input type="number" class="form-control" id="af-area" min="0" step="0.1" placeholder="0">
+            </div>
+            <div class="col-md-7">
+              <label class="form-label" for="af-plant">植物种类</label>
+              <input type="text" class="form-control" id="af-plant" maxlength="100" placeholder="如：香樟、桂花、红叶石楠">
+            </div>
+            <div class="col-md-7">
+              <label class="form-label" for="af-manager">责任人</label>
+              <input type="text" class="form-control" id="af-manager" maxlength="50" placeholder="如：李园">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="af-save"><i class="bi bi-check2 me-1"></i>保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新增/编辑养护任务 Modal -->
+  <div class="modal fade" id="taskModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title" id="task-modal-title"><i class="bi bi-list-task me-1 text-primary"></i>新增养护任务</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="tf-id">
+          <div class="row g-2">
+            <div class="col-12">
+              <label class="form-label" for="tf-title">任务标题 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="tf-title" maxlength="120" placeholder="如：中心花园香樟修剪">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="tf-area">绿化区域 <span class="text-danger">*</span></label>
+              <select class="form-select" id="tf-area"></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="tf-type">养护类型 <span class="text-danger">*</span></label>
+              <select class="form-select" id="tf-type">
+                <option value="修剪">修剪</option>
+                <option value="施肥">施肥</option>
+                <option value="浇水">浇水</option>
+                <option value="病虫害">病虫害</option>
+                <option value="补种">补种</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="tf-date">计划日期 <span class="text-danger">*</span></label>
+              <input type="date" class="form-control" id="tf-date">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="tf-assignee">责任人 <span class="text-danger">*</span></label>
+              <select class="form-select" id="tf-assignee"></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="tf-status">任务状态</label>
+              <select class="form-select" id="tf-status">
+                <option value="0">待执行</option>
+                <option value="1">进行中</option>
+                <option value="2">已完成</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="tf-cycle">养护周期</label>
+              <input type="text" class="form-control" id="tf-cycle" maxlength="30" list="cycleList" placeholder="如：每周">
+              <datalist id="cycleList">
+                <option value="每周"></option>
+                <option value="半月"></option>
+                <option value="月度"></option>
+                <option value="季度"></option>
+                <option value="按需"></option>
+                <option value="发现即处理"></option>
+              </datalist>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="tf-remark">任务备注</label>
+              <textarea class="form-control" id="tf-remark" rows="2" maxlength="200" placeholder="如：重点修剪枯枝，注意避让行人"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="tf-save"><i class="bi bi-check2 me-1"></i>保存任务</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 完成打卡 Modal -->
+  <div class="modal fade" id="checkinModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-check2-circle me-1 text-success"></i>完成打卡</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="ck-task-id">
+          <div class="alert alert-light border small mb-3" id="ck-task-info"></div>
+          <label class="form-label d-block">打卡结果 <span class="text-danger">*</span></label>
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <input type="radio" class="btn-check" name="ck-result" id="ck-result-done" value="完成" checked>
+            <label class="btn btn-outline-success" for="ck-result-done"><i class="bi bi-check-lg me-1"></i>完成</label>
+            <input type="radio" class="btn-check" name="ck-result" id="ck-result-abnormal" value="异常">
+            <label class="btn btn-outline-danger" for="ck-result-abnormal"><i class="bi bi-exclamation-triangle me-1"></i>异常</label>
+          </div>
+          <label class="form-label" for="ck-remark">备注 / 养护说明</label>
+          <textarea class="form-control" id="ck-remark" rows="3" maxlength="300" placeholder="如：已按养护标准完成修剪，现场清理完毕；如结果异常请说明具体问题"></textarea>
+          <label class="form-label mt-3" for="ck-photos">现场照片（可选，最多 9 张）</label>
+          <input type="file" class="form-control form-control-sm" id="ck-photos" accept="image/*" multiple>
+          <div class="small text-secondary mt-1">支持 jpg / png / webp，单张不超过 10MB；提交时自动上传。</div>
+          <div class="d-flex flex-wrap gap-2 mt-2" id="ck-photo-preview"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-success" id="ck-submit"><i class="bi bi-check2-circle me-1"></i>提交打卡</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    var HL = window.HL
+    var C = HL.C, esc = HL.escapeHtml, fmt = HL.fmt, D = HL.DICT
+    var AREA_BADGE = { '良好': 'bg-success', '一般': 'bg-warning text-dark', '需养护': 'bg-danger' }
+    var TYPE_BADGE = { '修剪': 'bg-info text-dark', '施肥': 'bg-success', '浇水': 'bg-primary', '病虫害': 'bg-danger', '补种': 'bg-warning text-dark' }
+    var areasCache = [], tasksCache = [], staffCache = []
+    var areasLoaded = false, staffLoaded = false
+    var ckFiles = []
+    var recordTaskId = 0, recordTaskTitle = ''
+
+    // ---------------- 通用工具 ----------------
+    function num(v) { var n = Number(v); return isNaN(n) ? 0 : n }
+    function areaText(v) { return num(v).toLocaleString('zh-CN', { maximumFractionDigits: 1 }) }
+    function errBox(msg) { return '<div class="alert alert-danger mb-0"><i class="bi bi-exclamation-circle me-1"></i>' + esc(msg || '加载失败，请稍后重试') + '</div>' }
+    function todayStr() {
+      var d = new Date()
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+    }
+    function greenBadge(st) {
+      var s = D.greenStatus[st] || { label: '未知', badge: 'bg-secondary' }
+      return '<span class="badge rounded-pill ' + s.badge + '">' + esc(s.label) + '</span>'
+    }
+    function typeTag(type) {
+      return '<span class="badge ' + (TYPE_BADGE[type] || 'bg-secondary') + '">' + esc(type || '-') + '</span>'
+    }
+    function busy(btn, on, label) {
+      var $b = $(btn)
+      if (on) {
+        if (!$b.data('html')) $b.data('html', $b.html())
+        $b.prop('disabled', true).html(label || '处理中…')
+      } else {
+        $b.prop('disabled', false)
+        if ($b.data('html')) { $b.html($b.data('html')); $b.removeData('html') }
+      }
+    }
+    function photoLinks(photos) {
+      if (!photos || !photos.length) return '<span class="text-secondary small">-</span>'
+      return photos.map(function (p) {
+        var u = HL.fileUrl(p)
+        return '<a class="green-photo-link" href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="养护照片" loading="lazy"></a>'
+      }).join('')
+    }
+
+    // ---------------- 统计卡 ----------------
+    function loadOverview() {
+      return HL.api.greening.overview().then(function (o) {
+        o = o || {}
+        var total = num(o.taskTotal), pending = num(o.taskPending), doing = num(o.taskDoing), done = num(o.taskDone)
+        $('#green-stats').html(
+          C.statCard({ title: '绿地总数', value: num(o.areaCount), icon: 'bi-tree', color: 'stat-card--cyan', extra: '养护记录 ' + num(o.recordCount) + ' 条' }) +
+          C.statCard({ title: '绿地总面积', value: areaText(o.areaTotal) + '<small class="fs-6 fw-normal ms-1">㎡</small>', icon: 'bi-rulers', color: 'stat-card--green', extra: '台账登记面积合计' }) +
+          C.statCard({ title: '待执行', value: pending, icon: 'bi-hourglass-split', color: 'stat-card--orange', extra: '进行中 ' + doing + ' 项 · 超期 ' + num(o.overdueTasks) + ' 项' }) +
+          C.statCard({ title: '已完成', value: done, icon: 'bi-check2-circle', color: 'stat-card--purple', extra: '任务共 ' + total + ' 项 · 今日 ' + num(o.todayTasks) + ' 项' })
+        )
+      }).catch(function (err) {
+        $('#green-stats').html('<div class="col-12">' + errBox(err.message || '养护统计加载失败') + '</div>')
+        HL.toast(err.message || '养护统计加载失败', 'danger')
+      })
+    }
+
+    // ---------------- 区域台账 ----------------
+    function loadAreas() {
+      var kw = $.trim($('#area-keyword').val())
+      return HL.api.greening.areaList({ keyword: kw }).then(function (list) {
+        list = list || []
+        areasCache = list
+        areasLoaded = true
+        if (!list.length) {
+          $('#area-list').html(C.empty(kw ? '未找到匹配的绿化区域' : '暂无绿化区域', kw ? '请尝试其他关键字' : '点击“新增区域”建立绿化区域台账'))
+          return list
+        }
+        var rows = list.map(function (a) {
+          var badge = AREA_BADGE[a.status] || 'bg-secondary'
+          return '<tr>' +
+            '<td class="fw-bold">' + esc(a.name) + '</td>' +
+            '<td>' + esc(a.location || '-') + '</td>' +
+            '<td class="text-nowrap">' + areaText(a.areaSqm) + ' ㎡</td>' +
+            '<td>' + esc(a.plantType || '-') + '</td>' +
+            '<td>' + esc(a.managerName || '-') + '</td>' +
+            '<td><span class="badge ' + badge + '">' + esc(a.status || '-') + '</span></td>' +
+            '<td class="text-end text-nowrap">' +
+              '<button type="button" class="btn btn-sm btn-outline-primary" data-area-edit="' + a.id + '"><i class="bi bi-pencil me-1"></i>编辑</button> ' +
+              '<button type="button" class="btn btn-sm btn-outline-danger" data-area-del="' + a.id + '"><i class="bi bi-trash"></i></button>' +
+            '</td></tr>'
+        }).join('')
+        $('#area-list').html('<div class="table-responsive"><table class="table table-hover align-middle green-table">' +
+          '<thead><tr><th>名称</th><th>位置</th><th>面积</th><th>植物种类</th><th>责任人</th><th>状态</th><th class="text-end">操作</th></tr></thead>' +
+          '<tbody>' + rows + '</tbody></table></div>')
+        return list
+      }).catch(function (err) {
+        $('#area-list').html(errBox(err.message || '绿化区域加载失败'))
+        HL.toast(err.message || '绿化区域加载失败', 'danger')
+      })
+    }
+
+    function openAreaModal(area) {
+      var editing = !!area
+      $('#area-modal-title').html('<i class="bi bi-tree me-1 text-success"></i>' + (editing ? '编辑绿化区域' : '新增绿化区域'))
+      $('#af-id').val(editing ? area.id : '')
+      $('#af-name').val(editing ? area.name : '')
+      $('#af-location').val(editing ? (area.location || '') : '')
+      $('#af-area').val(editing ? area.areaSqm : '')
+      $('#af-plant').val(editing ? (area.plantType || '') : '')
+      $('#af-manager').val(editing ? (area.managerName || '') : '')
+      $('#af-status').val(editing ? (area.status || '良好') : '良好')
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('areaModal')).show()
+    }
+
+    $(document).on('click', '[data-area-edit]', function () {
+      var id = Number($(this).data('area-edit'))
+      var a = areasCache.filter(function (x) { return x.id === id })[0]
+      if (a) openAreaModal(a)
+    })
+    $(document).on('click', '[data-area-del]', function () {
+      var id = Number($(this).data('area-del'))
+      var a = areasCache.filter(function (x) { return x.id === id })[0]
+      if (!window.confirm('确认删除绿化区域「' + (a ? a.name : '') + '」？该区域下的养护任务与历史记录将保留。')) return
+      var btn = this
+      busy(btn, true, '删除中…')
+      HL.api.greening.areaDelete({ id: id }).then(function (msg) {
+        HL.toast(typeof msg === 'string' && msg ? msg : '绿化区域已删除', 'success')
+        loadAreas(); loadOverview()
+      }).catch(function (err) {
+        HL.toast(err.message || '删除失败', 'danger')
+      }).then(function () { busy(btn, false) })
+    })
+    $('#btn-area-add').on('click', function () { openAreaModal(null) })
+    $('#area-refresh').on('click', loadAreas)
+    $('#area-keyword').on('input', HL.debounce(loadAreas, 300))
+    $('#af-save').on('click', function () {
+      var btn = this
+      var areaVal = $.trim($('#af-area').val())
+      var payload = {
+        id: Number($('#af-id').val() || 0),
+        name: $.trim($('#af-name').val()),
+        location: $.trim($('#af-location').val()),
+        areaSqm: areaVal === '' ? 0 : Number(areaVal),
+        plantType: $.trim($('#af-plant').val()),
+        managerName: $.trim($('#af-manager').val()),
+        status: $('#af-status').val()
+      }
+      if (!payload.name) { HL.toast('请填写绿化区域名称', 'warning'); $('#af-name').focus(); return }
+      if (isNaN(payload.areaSqm) || payload.areaSqm < 0) { HL.toast('绿地面积应为不小于 0 的数字', 'warning'); $('#af-area').focus(); return }
+      busy(btn, true, '保存中…')
+      HL.api.greening.areaSave(payload).then(function (res) {
+        HL.toast((res && res.message) || '绿化区域已保存', 'success')
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('areaModal')).hide()
+        loadAreas(); loadOverview()
+      }).catch(function (err) {
+        HL.toast(err.message || '保存失败', 'danger')
+      }).then(function () { busy(btn, false) })
+    })
+
+    // ---------------- 员工下拉 ----------------
+    function loadStaff() {
+      return HL.api.greening.staffList({ post: 'greening' }).then(function (list) {
+        staffCache = list || []
+        staffLoaded = true
+        return staffCache
+      }).catch(function (err) {
+        HL.toast(err.message || '养护人员加载失败', 'danger')
+        return []
+      })
+    }
+    function ensureAreas() { return areasLoaded ? Promise.resolve(areasCache) : loadAreas().then(function () { return areasCache }) }
+    function ensureStaff() { return staffLoaded ? Promise.resolve(staffCache) : loadStaff() }
+
+    // ---------------- 养护任务 ----------------
+    function taskParams() {
+      return {
+        status: $('#task-filter-status').val(),
+        date: $('#task-filter-date').val(),
+        keyword: $.trim($('#task-keyword').val())
+      }
+    }
+    function loadTasks() {
+      return HL.api.greening.taskList(taskParams()).then(function (list) {
+        list = list || []
+        tasksCache = list
+        if (!list.length) {
+          $('#task-list').html(C.empty('暂无符合条件的养护任务', '可调整筛选条件或点击“新增任务”'))
+          return list
+        }
+        var rows = list.map(function (t) {
+          var st = num(t.status)
+          var overdue = !!t.overdue && st !== 2
+          var plan = esc(t.planDate || '-')
+          var planNote = ''
+          if (overdue) {
+            planNote = '<div class="small text-danger fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>超期 ' + num(t.overdueDays) + ' 天</div>'
+          } else if (t.today && st !== 2) {
+            planNote = '<div class="small text-primary fw-bold">今日任务</div>'
+          }
+          var ops = ''
+          if (st === 0) ops += '<button type="button" class="btn btn-sm btn-primary" data-task-start="' + t.id + '"><i class="bi bi-play-fill"></i> 开始</button> '
+          if (st !== 2) ops += '<button type="button" class="btn btn-sm btn-success" data-task-checkin="' + t.id + '"><i class="bi bi-check2-circle"></i> 完成打卡</button> '
+          if (st === 2) ops += '<button type="button" class="btn btn-sm btn-outline-secondary" data-task-records="' + t.id + '"><i class="bi bi-journal-text"></i> 记录</button> '
+          ops += '<button type="button" class="btn btn-sm btn-outline-primary" data-task-edit="' + t.id + '" title="编辑任务"><i class="bi bi-pencil"></i></button> '
+          ops += '<button type="button" class="btn btn-sm btn-outline-danger" data-task-del="' + t.id + '" title="删除任务"><i class="bi bi-trash"></i></button>'
+          return '<tr' + (overdue ? ' class="row-overdue"' : '') + '>' +
+            '<td><div class="fw-bold">' + esc(t.title) + '</div>' +
+              (t.cycle ? '<div class="small text-secondary"><i class="bi bi-arrow-repeat me-1"></i>' + esc(t.cycle) + '</div>' : '') +
+              (t.remark ? '<div class="small text-secondary text-truncate" style="max-width:260px" title="' + esc(t.remark) + '">' + esc(t.remark) + '</div>' : '') +
+            '</td>' +
+            '<td>' + esc(t.areaName || '-') + '</td>' +
+            '<td>' + typeTag(t.type) + '</td>' +
+            '<td class="text-nowrap">' + plan + planNote + '</td>' +
+            '<td>' + esc(t.assigneeName || '-') + '</td>' +
+            '<td>' + greenBadge(st) + '</td>' +
+            '<td class="text-end text-nowrap">' + ops + '</td></tr>'
+        }).join('')
+        $('#task-list').html('<div class="table-responsive"><table class="table table-hover align-middle green-table">' +
+          '<thead><tr><th>任务</th><th>区域</th><th>类型</th><th>计划日期</th><th>责任人</th><th>状态</th><th class="text-end">操作</th></tr></thead>' +
+          '<tbody>' + rows + '</tbody></table></div>')
+        return list
+      }).catch(function (err) {
+        $('#task-list').html(errBox(err.message || '养护任务加载失败'))
+        HL.toast(err.message || '养护任务加载失败', 'danger')
+      })
+    }
+
+    function fillTaskSelects(task) {
+      var areaOpts = '<option value="">请选择绿化区域</option>' + areasCache.map(function (a) {
+        return '<option value="' + a.id + '" data-name="' + esc(a.name) + '">' + esc(a.name) + (a.location ? ' · ' + esc(a.location) : '') + '</option>'
+      }).join('')
+      var staffOpts = '<option value="">请选择责任人</option>' + staffCache.map(function (s) {
+        return '<option value="' + s.id + '" data-name="' + esc(s.name) + '">' + esc(s.name) + (s.jobTitle ? '（' + esc(s.jobTitle) + '）' : '') + (num(s.status) === 0 ? ' · 休假' : '') + '</option>'
+      }).join('')
+      if (task && task.areaName && !areasCache.some(function (a) { return a.id === task.areaId })) {
+        areaOpts += '<option value="0" data-name="' + esc(task.areaName) + '">' + esc(task.areaName) + '（原记录）</option>'
+      }
+      if (task && task.assigneeName && !staffCache.some(function (s) { return s.id === task.assigneeId })) {
+        staffOpts += '<option value="0" data-name="' + esc(task.assigneeName) + '">' + esc(task.assigneeName) + '（原记录）</option>'
+      }
+      $('#tf-area').html(areaOpts)
+      $('#tf-assignee').html(staffOpts)
+      var areaVal = ''
+      if (task) areaVal = task.areaId ? String(task.areaId) : (task.areaName ? '0' : '')
+      var staffVal = ''
+      if (task) staffVal = task.assigneeId ? String(task.assigneeId) : (task.assigneeName ? '0' : '')
+      $('#tf-area').val(areaVal)
+      $('#tf-assignee').val(staffVal)
+    }
+
+    function openTaskModal(task) {
+      Promise.all([ensureAreas(), ensureStaff()]).then(function () {
+        var editing = !!task
+        $('#task-modal-title').html('<i class="bi bi-list-task me-1 text-primary"></i>' + (editing ? '编辑养护任务' : '新增养护任务'))
+        $('#tf-id').val(editing ? task.id : '')
+        $('#tf-title').val(editing ? task.title : '')
+        $('#tf-type').val(editing ? (task.type || '浇水') : '浇水')
+        $('#tf-date').val(editing ? (task.planDate || '') : todayStr())
+        $('#tf-cycle').val(editing ? (task.cycle || '') : '')
+        $('#tf-remark').val(editing ? (task.remark || '') : '')
+        $('#tf-status').val(editing ? String(task.status) : '0')
+        fillTaskSelects(editing ? task : null)
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('taskModal')).show()
+      }).catch(function (err) {
+        HL.toast(err.message || '加载任务表单数据失败', 'danger')
+      })
+    }
+
+    $('#btn-task-add').on('click', function () { openTaskModal(null) })
+    $('#task-refresh').on('click', loadTasks)
+    $('#task-filter-status, #task-filter-date').on('change', loadTasks)
+    $('#task-keyword').on('input', HL.debounce(loadTasks, 300))
+    $(document).on('click', '[data-task-edit]', function () {
+      var id = Number($(this).data('task-edit'))
+      var t = tasksCache.filter(function (x) { return x.id === id })[0]
+      if (t) openTaskModal(t)
+    })
+
+    $('#tf-save').on('click', function () {
+      var btn = this
+      var payload = {
+        id: Number($('#tf-id').val() || 0),
+        title: $.trim($('#tf-title').val()),
+        areaId: Number($('#tf-area').val() || 0),
+        areaName: $('#tf-area option:selected').data('name') || '',
+        type: $('#tf-type').val(),
+        planDate: $('#tf-date').val(),
+        assigneeId: Number($('#tf-assignee').val() || 0),
+        assigneeName: $('#tf-assignee option:selected').data('name') || '',
+        status: Number($('#tf-status').val()),
+        cycle: $.trim($('#tf-cycle').val()),
+        remark: $.trim($('#tf-remark').val())
+      }
+      if (!payload.title) { HL.toast('请填写任务标题', 'warning'); $('#tf-title').focus(); return }
+      if (!payload.areaId && !payload.areaName) { HL.toast('请选择绿化区域', 'warning'); $('#tf-area').focus(); return }
+      if (!payload.planDate) { HL.toast('请选择计划日期', 'warning'); $('#tf-date').focus(); return }
+      if (!payload.assigneeId && !payload.assigneeName) { HL.toast('请选择责任人', 'warning'); $('#tf-assignee').focus(); return }
+      busy(btn, true, '保存中…')
+      HL.api.greening.taskSave(payload).then(function (res) {
+        HL.toast((res && res.message) || '养护任务已保存', 'success')
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('taskModal')).hide()
+        loadTasks(); loadOverview()
+      }).catch(function (err) {
+        HL.toast(err.message || '保存失败', 'danger')
+      }).then(function () { busy(btn, false) })
+    })
+
+    $(document).on('click', '[data-task-start]', function () {
+      var id = Number($(this).data('task-start'))
+      var btn = this
+      busy(btn, true, '处理中…')
+      HL.api.greening.taskStart({ id: id }).then(function (msg) {
+        HL.toast(typeof msg === 'string' && msg ? msg : '任务已开始执行', 'success')
+        loadTasks(); loadOverview()
+      }).catch(function (err) {
+        HL.toast(err.message || '开始任务失败', 'danger')
+      }).then(function () { busy(btn, false) })
+    })
+
+    $(document).on('click', '[data-task-del]', function () {
+      var id = Number($(this).data('task-del'))
+      var t = tasksCache.filter(function (x) { return x.id === id })[0]
+      var tip = '确认删除养护任务「' + (t ? t.title : '') + '」？已产生的养护记录会被保留。'
+      if (!window.confirm(tip)) return
+      var btn = this
+      busy(btn, true, '删除中…')
+      HL.api.greening.taskDelete({ id: id }).then(function (msg) {
+        HL.toast(typeof msg === 'string' && msg ? msg : '养护任务已删除', 'success')
+        loadTasks(); loadOverview()
+      }).catch(function (err) {
+        HL.toast(err.message || '删除失败', 'danger')
+      }).then(function () { busy(btn, false) })
+    })
+
+    $(document).on('click', '[data-task-records]', function () {
+      var id = Number($(this).data('task-records'))
+      var t = tasksCache.filter(function (x) { return x.id === id })[0]
+      recordTaskId = id
+      recordTaskTitle = t ? t.title : ('#' + id)
+      switchPane('record')
+    })
+
+    // ---------------- 完成打卡 ----------------
+    function resetCheckinState() {
+      ckFiles.forEach(function (item) { try { URL.revokeObjectURL(item.url) } catch (e) { /* ignore */ } })
+      ckFiles = []
+      $('#ck-remark').val('')
+      $('#ck-photos').val('')
+      $('#ck-photo-preview').html('')
+      $('#ck-result-done').prop('checked', true)
+    }
+    function renderCkPreview() {
+      if (!ckFiles.length) { $('#ck-photo-preview').html(''); return }
+      $('#ck-photo-preview').html(ckFiles.map(function (item, i) {
+        return '<div class="photo-chip"><img src="' + esc(item.url) + '" alt="现场照片预览"><button type="button" class="btn-close rm" data-ck-remove="' + i + '" aria-label="移除照片"></button></div>'
+      }).join(''))
+    }
+    function openCheckin(id) {
+      var task = tasksCache.filter(function (x) { return x.id === id })[0]
+      if (!task) { HL.toast('任务信息已变化，请刷新后重试', 'warning'); return }
+      if (num(task.status) === 2) { HL.toast('该任务已完成打卡', 'warning'); return }
+      resetCheckinState()
+      $('#ck-task-id').val(task.id)
+      $('#ck-task-info').html(
+        '<div class="fw-bold mb-1">' + esc(task.title) + '</div>' +
+        '<div><i class="bi bi-geo-alt me-1"></i>' + esc(task.areaName || '未设置区域') + ' · ' + esc(task.type || '-') + ' · ' + greenBadge(num(task.status)) + '</div>' +
+        '<div class="text-secondary mt-1">计划日期：' + esc(task.planDate || '-') + ' · 责任人：' + esc(task.assigneeName || '-') +
+        (task.overdue ? ' · <span class="text-danger fw-bold">已超期 ' + num(task.overdueDays) + ' 天</span>' : '') + '</div>'
+      )
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('checkinModal')).show()
+    }
+    $(document).on('click', '[data-task-checkin]', function () { openCheckin(Number($(this).data('task-checkin'))) })
+    $('#checkinModal').on('hidden.bs.modal', resetCheckinState)
+    $('#ck-photos').on('change', function () {
+      var picked = Array.prototype.slice.call(this.files || [])
+      this.value = ''
+      var room = 9 - ckFiles.length
+      if (picked.length > room) {
+        HL.toast(room > 0 ? '最多上传 9 张照片，已保留前 ' + room + ' 张' : '最多上传 9 张照片，请先移除部分照片', 'warning')
+      }
+      picked.slice(0, Math.max(room, 0)).forEach(function (f) {
+        ckFiles.push({ file: f, url: URL.createObjectURL(f) })
+      })
+      renderCkPreview()
+    })
+    $(document).on('click', '[data-ck-remove]', function () {
+      var i = Number($(this).data('ck-remove'))
+      var item = ckFiles[i]
+      if (item) {
+        try { URL.revokeObjectURL(item.url) } catch (e) { /* ignore */ }
+        ckFiles.splice(i, 1)
+      }
+      renderCkPreview()
+    })
+    function uploadPhotos(files) {
+      var urls = []
+      var chain = Promise.resolve()
+      files.forEach(function (f) {
+        chain = chain.then(function () {
+          return HL.api.upload.upload(f, 'greening').then(function (res) {
+            if (res && res.url) urls.push(res.url)
+          })
+        })
+      })
+      return chain.then(function () { return urls })
+    }
+    $('#ck-submit').on('click', function () {
+      var btn = this
+      var taskId = Number($('#ck-task-id').val() || 0)
+      var result = $('input[name="ck-result"]:checked').val() || ''
+      var remark = $.trim($('#ck-remark').val())
+      if (!taskId) { HL.toast('缺少任务信息，请关闭弹窗后重新打开', 'warning'); return }
+      if (result !== '完成' && result !== '异常') { HL.toast('请选择打卡结果', 'warning'); return }
+      if (result === '异常' && !remark) { HL.toast('结果为异常时请填写异常说明', 'warning'); $('#ck-remark').focus(); return }
+      if (remark.length > 300) { HL.toast('备注不能超过 300 字', 'warning'); return }
+      busy(btn, true, '提交中…')
+      var files = ckFiles.map(function (x) { return x.file })
+      uploadPhotos(files).then(function (urls) {
+        return HL.api.greening.recordSave({ taskId: taskId, result: result, remark: remark, photos: urls })
+      }).then(function (res) {
+        HL.toast((res && res.message) || '打卡成功', 'success')
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('checkinModal')).hide()
+        loadTasks(); loadOverview(); loadRecords()
+      }).catch(function (err) {
+        HL.toast(err.message || '提交打卡失败', 'danger')
+      }).then(function () { busy(btn, false) })
+    })
+
+    // ---------------- 养护记录 ----------------
+    function renderRecordFilter() {
+      if (!recordTaskId) { $('#record-filter-tip').html(''); return }
+      $('#record-filter-tip').html('<div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 mb-2"><span><i class="bi bi-funnel me-1"></i>仅显示任务「' + esc(recordTaskTitle) + '」的养护记录</span><button type="button" class="btn btn-sm btn-outline-secondary" id="record-filter-clear">查看全部记录</button></div>')
+    }
+    function loadRecords() {
+      var params = { limit: 50 }
+      if (recordTaskId) params.taskId = recordTaskId
+      return HL.api.greening.recordList(params).then(function (list) {
+        list = list || []
+        renderRecordFilter()
+        if (!list.length) {
+          $('#record-list').html(C.empty(recordTaskId ? '该任务暂无养护记录' : '暂无养护记录', recordTaskId ? '点击上方“查看全部记录”可查看其他记录' : '任务完成打卡后，养护记录会自动出现在这里'))
+          return list
+        }
+        var rows = list.map(function (r) {
+          var resultBadge = r.result === '异常' ? 'bg-danger' : 'bg-success'
+          return '<tr>' +
+            '<td class="text-nowrap small">' + esc(fmt.datetime(r.executeTime)) + '</td>' +
+            '<td class="fw-bold">' + esc(r.taskTitle || '-') + '</td>' +
+            '<td class="text-nowrap">' + esc(r.executorName || '-') + '</td>' +
+            '<td><span class="badge ' + resultBadge + '">' + esc(r.result || '-') + '</span></td>' +
+            '<td><div style="min-width:140px;max-width:320px">' + esc(r.remark || '-') + '</div></td>' +
+            '<td>' + photoLinks(r.photos) + '</td>' +
+            '</tr>'
+        }).join('')
+        $('#record-list').html('<div class="table-responsive"><table class="table table-hover align-middle green-table">' +
+          '<thead><tr><th>时间</th><th>任务</th><th>执行人</th><th>结果</th><th>备注</th><th>照片</th></tr></thead>' +
+          '<tbody>' + rows + '</tbody></table></div>')
+        return list
+      }).catch(function (err) {
+        $('#record-list').html(errBox(err.message || '养护记录加载失败'))
+        HL.toast(err.message || '养护记录加载失败', 'danger')
+      })
+    }
+    $('#record-refresh').on('click', loadRecords)
+    $(document).on('click', '#record-filter-clear', function () {
+      recordTaskId = 0
+      recordTaskTitle = ''
+      loadRecords()
+    })
+
+    // ---------------- Tabs ----------------
+    function switchPane(pane) {
+      $('#green-tabs button').removeClass('active')
+      $('#green-tabs button[data-pane="' + pane + '"]').addClass('active')
+      $('.green-pane').removeClass('active')
+      $('#pane-' + pane).addClass('active')
+      if (pane === 'area') loadAreas()
+      else if (pane === 'task') loadTasks()
+      else loadRecords()
+    }
+    $('#green-tabs').on('click', 'button[data-pane]', function () { switchPane($(this).data('pane')) })
+
+    // ---------------- 初始化 ----------------
+    loadOverview()
+    loadAreas()
+    loadStaff()
+    loadTasks()
+    loadRecords()
+  })
+  </script>
+</body>
+</html>

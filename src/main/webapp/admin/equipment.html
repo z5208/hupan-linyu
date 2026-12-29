@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>设备台账 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+</head>
+<body data-roles="logistics,sysadmin,equipment" data-title="设备台账">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 统计卡片 -->
+        <div class="row g-3 mb-3" id="eq-stats">
+          <div class="col-12 text-secondary small py-2"><span class="spinner-border spinner-border-sm me-2"></span>正在加载设备统计…</div>
+        </div>
+
+        <!-- 设备台账 -->
+        <div class="hl-card">
+          <div class="hl-card-title">
+            <i class="bi bi-cpu text-primary"></i>设备台账
+            <span class="badge bg-light text-secondary border ms-1" id="eq-count"></span>
+            <span class="ms-auto small fw-normal text-secondary d-none d-md-inline">设备编号全局唯一 · 支持按类别 / 状态 / 关键字查询</span>
+          </div>
+          <div class="hl-toolbar">
+            <select class="form-select form-select-sm" id="f-category" style="width:132px" aria-label="按设备类别筛选">
+              <option value="">全部类别</option>
+            </select>
+            <select class="form-select form-select-sm" id="f-status" style="width:132px" aria-label="按运行状态筛选">
+              <option value="">全部状态</option>
+              <option value="0">正常</option>
+              <option value="1">维修中</option>
+              <option value="2">停用</option>
+            </select>
+            <input type="search" class="form-control form-control-sm" id="f-keyword" style="width:240px;max-width:100%" placeholder="编号 / 名称 / 位置 / 品牌 / 责任人" aria-label="设备关键字">
+            <button type="button" class="btn btn-sm btn-primary" id="btn-search"><i class="bi bi-search me-1"></i>查询</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-reset"><i class="bi bi-arrow-counterclockwise me-1"></i>重置</button>
+            <button type="button" class="btn btn-sm btn-success ms-auto" id="btn-add-equip"><i class="bi bi-plus-lg me-1"></i>新增设备</button>
+          </div>
+          <div id="eq-list">
+            <div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-2"></span>设备加载中…</div>
+          </div>
+        </div>
+
+        <!-- 电梯年检 / 维保（附属台账） -->
+        <div class="hl-card">
+          <div class="hl-card-title">
+            <i class="bi bi-buildings text-primary"></i>电梯年检与维保
+            <span class="badge bg-light text-secondary border ms-1" id="el-count"></span>
+            <span class="ms-auto small fw-normal text-secondary d-none d-md-inline">状态按下次年检日期计算：超期 / 临期（≤30 天）/ 正常</span>
+          </div>
+          <div class="hl-toolbar">
+            <input type="search" class="form-control form-control-sm" id="el-keyword" style="width:240px;max-width:100%" placeholder="梯号 / 楼栋 / 品牌 / 维保单位" aria-label="电梯关键字">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-el-refresh"><i class="bi bi-arrow-clockwise me-1"></i>刷新</button>
+            <button type="button" class="btn btn-sm btn-success ms-auto" id="btn-add-elev"><i class="bi bi-plus-lg me-1"></i>新增电梯</button>
+          </div>
+          <div id="el-list">
+            <div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-2"></span>电梯台账加载中…</div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 新增 / 编辑设备 Modal -->
+  <div class="modal fade" id="equipModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title" id="eq-modal-title">新增设备</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="eq-id">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="eq-code">设备编号 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="eq-code" maxlength="30" placeholder="如 EQ-W06" autocomplete="off">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="eq-name">设备名称 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="eq-name" maxlength="80" placeholder="如 生活水泵 3#" autocomplete="off">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="eq-category">设备类别 <span class="text-danger">*</span></label>
+              <select class="form-select" id="eq-category"></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="eq-status">运行状态</label>
+              <select class="form-select" id="eq-status">
+                <option value="0">正常</option>
+                <option value="1">维修中</option>
+                <option value="2">停用</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="eq-location">安装位置</label>
+              <input type="text" class="form-control" id="eq-location" maxlength="120" placeholder="如 B1 地下一层生活泵房">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="eq-brand">品牌</label>
+              <input type="text" class="form-control" id="eq-brand" maxlength="60" placeholder="如 格兰富">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="eq-model">型号</label>
+              <input type="text" class="form-control" id="eq-model" maxlength="60" placeholder="如 CR15-5">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="eq-start">启用日期</label>
+              <input type="date" class="form-control" id="eq-start">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="eq-owner">责任人</label>
+              <select class="form-select" id="eq-owner"></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="eq-cycle">巡检周期（天）</label>
+              <input type="number" class="form-control" id="eq-cycle" min="1" max="3650" step="1" value="30">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="eq-remark">备注</label>
+              <textarea class="form-control" id="eq-remark" rows="2" maxlength="200" placeholder="选填"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="eq-save"><i class="bi bi-check2 me-1"></i>保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 发起维保 Modal -->
+  <div class="modal fade" id="maintainModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-tools me-1"></i>发起维保</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-light border small mb-3" id="mt-equip"></div>
+          <div class="mb-3">
+            <label class="form-label" for="mt-title">工单标题 <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="mt-title" maxlength="120" placeholder="如 生活水泵 1# 轴承保养">
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="mt-desc">故障描述</label>
+            <textarea class="form-control" id="mt-desc" rows="3" maxlength="500" placeholder="描述故障现象、位置与处理要求（选填）"></textarea>
+          </div>
+          <div class="mb-0">
+            <label class="form-label" for="mt-priority">优先级</label>
+            <select class="form-select" id="mt-priority">
+              <option value="0">普通</option>
+              <option value="1">紧急</option>
+              <option value="2">特急</option>
+            </select>
+          </div>
+          <div class="small text-secondary mt-2">提交后将生成一条“待处理”维保工单，责任人与计划日期默认取设备责任人及今天，可前往“维保工单”跟进。</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-warning" id="mt-save"><i class="bi bi-send me-1"></i>生成维保工单</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新增 / 编辑电梯 Modal -->
+  <div class="modal fade" id="elevatorModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title" id="el-modal-title">新增电梯</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="el-code">梯号 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="el-code" maxlength="30" placeholder="如 1号楼东梯">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="el-building">楼栋</label>
+              <input type="text" class="form-control" id="el-building" maxlength="10" placeholder="如 B1">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="el-brand">品牌</label>
+              <input type="text" class="form-control" id="el-brand" maxlength="50" placeholder="如 三菱">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="el-unit">维保单位</label>
+              <input type="text" class="form-control" id="el-unit" maxlength="80" placeholder="如 九江日立电梯维保有限公司">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="el-last">上次年检日期</label>
+              <input type="date" class="form-control" id="el-last">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="el-next">下次年检日期 <span class="text-danger">*</span></label>
+              <input type="date" class="form-control" id="el-next">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="el-maint">下次维保日期</label>
+              <input type="date" class="form-control" id="el-maint">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="el-remark">备注</label>
+              <textarea class="form-control" id="el-remark" rows="2" maxlength="200" placeholder="选填，如年检整改要求"></textarea>
+            </div>
+          </div>
+          <div class="small text-secondary mt-3"><i class="bi bi-info-circle me-1"></i>保存后状态将按“下次年检日期”自动计算：已过为超期、30 天内为临期、其余为正常。</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="el-save"><i class="bi bi-check2 me-1"></i>保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/api/facility.js"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    'use strict'
+    var C = window.HL.C, esc = window.HL.escapeHtml, D = window.HL.DICT, fmt = window.HL.fmt
+    var api = window.HL.api.facility
+    var CAT_BADGE = { WATER: 'bg-info text-dark', ELECTRIC: 'bg-warning text-dark', ELEVATOR: 'bg-primary', FIRE: 'bg-danger', OTHER: 'bg-secondary' }
+    var workers = []
+    var eqCache = []
+    var elevCache = []
+    var editingEqId = null
+    var maintainingEqId = null
+    var editingElId = null
+    var statsSeq = 0, listSeq = 0, elevSeq = 0
+
+    // ---------- 通用小工具 ----------
+    function openModal(id) {
+      bootstrap.Modal.getOrCreateInstance(document.getElementById(id)).show()
+    }
+    function closeModal(id) {
+      var el = document.getElementById(id)
+      var m = el ? bootstrap.Modal.getInstance(el) : null
+      if (m) m.hide()
+    }
+    function errBox(msg, retry) {
+      return '<div class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0">' +
+        '<span><i class="bi bi-exclamation-triangle me-1"></i>' + esc(msg || '加载失败，请稍后重试') + '</span>' +
+        '<button type="button" class="btn btn-sm btn-outline-danger" data-retry="' + esc(retry) + '">重试</button></div>'
+    }
+    function loadingBox(text) {
+      return '<div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-2"></span>' + esc(text || '加载中…') + '</div>'
+    }
+    function pad2(n) { return n < 10 ? '0' + n : '' + n }
+    function todayStr() {
+      var d = new Date()
+      return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())
+    }
+    function findById(list, id) {
+      for (var i = 0; i < list.length; i++) {
+        if (Number(list[i].id) === Number(id)) return list[i]
+      }
+      return null
+    }
+    function workerOptions(selectedId, selectedName) {
+      var html = '<option value="">未指定</option>'
+      var found = false
+      workers.forEach(function (w) {
+        var sel = Number(selectedId) === Number(w.id) ? ' selected' : ''
+        if (sel) found = true
+        html += '<option value="' + esc(w.id) + '" data-name="' + esc(w.name) + '"' + sel + '>' + esc(w.name) + (w.trade ? '（' + esc(w.trade) + '）' : '') + '</option>'
+      })
+      if (selectedId && !found && selectedName) {
+        html += '<option value="' + esc(selectedId) + '" data-name="' + esc(selectedName) + '" selected>' + esc(selectedName) + '（当前责任人）</option>'
+      }
+      return html
+    }
+    function loadWorkers() {
+      return api.worker.list().then(function (list) {
+        workers = list || []
+        return workers
+      }).catch(function (err) {
+        window.HL.toast('维修人员列表加载失败：' + (err.message || '未知错误'), 'danger')
+        return workers
+      })
+    }
+
+    // ---------- 统计卡片 ----------
+    function loadStats() {
+      var seq = ++statsSeq
+      api.overview().then(function (ov) {
+        if (seq !== statsSeq) return
+        ov = ov || {}
+        $('#eq-stats').html(
+          '<div class="col-6 col-lg-3">' + C.statCard({ title: '设备总数', value: Number(ov.equipmentTotal || 0), icon: 'bi-cpu', color: 'stat-card--cyan', extra: '台账登记的全部设备' }) + '</div>' +
+          '<div class="col-6 col-lg-3">' + C.statCard({ title: '正常', value: Number(ov.equipmentNormal || 0), icon: 'bi-check2-circle', color: 'stat-card--green', extra: '运行状态良好' }) + '</div>' +
+          '<div class="col-6 col-lg-3">' + C.statCard({ title: '维修中', value: Number(ov.equipmentRepairing || 0), icon: 'bi-tools', color: 'stat-card--orange', extra: '待维保 / 抢修处理' }) + '</div>' +
+          '<div class="col-6 col-lg-3">' + C.statCard({ title: '停用', value: Number(ov.equipmentStopped || 0), icon: 'bi-power', color: 'stat-card--slate', extra: '暂停使用设备' }) + '</div>'
+        )
+      }).catch(function (err) {
+        if (seq !== statsSeq) return
+        $('#eq-stats').html('<div class="col-12">' + errBox('设备统计加载失败：' + (err.message || '未知错误'), 'stats') + '</div>')
+        window.HL.toast(err.message || '设备统计加载失败', 'danger')
+      })
+    }
+
+    // ---------- 设备台账列表 ----------
+    function filterParams() {
+      return {
+        keyword: $.trim($('#f-keyword').val() || ''),
+        category: $('#f-category').val() || '',
+        status: $('#f-status').val() || ''
+      }
+    }
+    function loadList() {
+      var seq = ++listSeq
+      $('#eq-list').html(loadingBox('设备加载中…'))
+      return api.equipment.list(filterParams()).then(function (list) {
+        if (seq !== listSeq) return
+        eqCache = list || []
+        renderList()
+      }).catch(function (err) {
+        if (seq !== listSeq) return
+        eqCache = []
+        $('#eq-count').text('')
+        $('#eq-list').html(errBox('设备台账加载失败：' + (err.message || '未知错误'), 'list'))
+        window.HL.toast(err.message || '设备台账加载失败', 'danger')
+      })
+    }
+    function renderList() {
+      $('#eq-count').text('共 ' + eqCache.length + ' 台')
+      if (!eqCache.length) {
+        $('#eq-list').html(C.empty('暂无设备', '可调整筛选条件，或点击右上角“新增设备”登记台账'))
+        return
+      }
+      var rows = eqCache.map(function (e) {
+        var catLabel = D.equipCategory[e.category] || e.category || '其他'
+        var catCls = CAT_BADGE[e.category] || 'bg-secondary'
+        var st = D.equipStatus[e.status] || { label: '未知', badge: 'bg-secondary' }
+        var brandModel = [e.brand, e.model].filter(function (x) { return !!x }).map(function (x) { return esc(x) }).join(' / ') || '<span class="text-secondary">-</span>'
+        var owner = e.ownerName ? esc(e.ownerName) : '<span class="text-secondary">未指定</span>'
+        var planInfo = e.planCount ? '<div class="small text-secondary">关联巡检计划 ' + Number(e.planCount) + ' 条</div>' : ''
+        var openInfo = e.openMaintCount ? ' <span class="badge bg-warning text-dark" title="未完成维保工单">维保 ' + Number(e.openMaintCount) + '</span>' : ''
+        return '<tr>' +
+          '<td class="text-nowrap"><span class="fw-semibold">' + esc(e.code) + '</span>' + openInfo + '</td>' +
+          '<td><div class="fw-semibold">' + esc(e.name) + '</div>' + planInfo + '</td>' +
+          '<td><span class="badge ' + catCls + '">' + esc(catLabel) + '</span></td>' +
+          '<td class="small">' + (e.location ? esc(e.location) : '<span class="text-secondary">-</span>') + '</td>' +
+          '<td class="small">' + brandModel + '</td>' +
+          '<td class="text-nowrap">' + owner + '</td>' +
+          '<td class="text-nowrap">' + (Number(e.inspectCycle) || 0) + ' 天</td>' +
+          '<td><span class="badge ' + st.badge + '">' + esc(st.label) + '</span></td>' +
+          '<td><div class="d-flex flex-wrap gap-1 justify-content-end">' +
+            '<a class="btn btn-sm btn-outline-info" href="inspection.html?equipmentId=' + encodeURIComponent(e.id) + '&amp;equipmentName=' + encodeURIComponent(e.name || '') + '" title="查看该设备的巡检计划与记录"><i class="bi bi-clipboard2-check me-1"></i>巡检记录</a>' +
+            '<button type="button" class="btn btn-sm btn-outline-warning" data-maintain="' + esc(e.id) + '"><i class="bi bi-tools me-1"></i>发起维保</button>' +
+            '<button type="button" class="btn btn-sm btn-outline-primary" data-edit-eq="' + esc(e.id) + '"><i class="bi bi-pencil me-1"></i>编辑</button>' +
+            '<button type="button" class="btn btn-sm btn-outline-danger" data-del-eq="' + esc(e.id) + '"><i class="bi bi-trash me-1"></i>删除</button>' +
+          '</div></td></tr>'
+      }).join('')
+      $('#eq-list').html(
+        '<div class="table-responsive"><table class="table table-hover align-middle mb-0">' +
+        '<thead class="table-light"><tr>' +
+        '<th>编号</th><th>名称</th><th>类别</th><th>位置</th><th>品牌 / 型号</th><th>责任人</th><th>巡检周期</th><th>状态</th><th class="text-end">操作</th>' +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+      )
+    }
+
+    // ---------- 设备新增 / 编辑 ----------
+    function resetEquipForm() {
+      editingEqId = null
+      $('#eq-modal-title').text('新增设备')
+      $('#eq-id').val('')
+      $('#eq-code').val('')
+      $('#eq-name').val('')
+      $('#eq-category').val('WATER')
+      $('#eq-status').val('0')
+      $('#eq-location').val('')
+      $('#eq-brand').val('')
+      $('#eq-model').val('')
+      $('#eq-start').val('')
+      $('#eq-owner').html(workerOptions(null, ''))
+      $('#eq-cycle').val(30)
+      $('#eq-remark').val('')
+    }
+    function fillEquipForm(row) {
+      editingEqId = row.id
+      $('#eq-modal-title').text('编辑设备')
+      $('#eq-id').val(row.id)
+      $('#eq-code').val(row.code || '')
+      $('#eq-name').val(row.name || '')
+      if (D.equipCategory[row.category]) $('#eq-category').val(row.category)
+      $('#eq-status').val(String(row.status == null ? 0 : row.status))
+      $('#eq-location').val(row.location || '')
+      $('#eq-brand').val(row.brand || '')
+      $('#eq-model').val(row.model || '')
+      $('#eq-start').val(row.startDate || '')
+      $('#eq-owner').html(workerOptions(row.ownerId, row.ownerName))
+      $('#eq-cycle').val(row.inspectCycle || 30)
+      $('#eq-remark').val(row.remark || '')
+    }
+    $('#btn-add-equip').on('click', function () {
+      var show = function () { resetEquipForm(); openModal('equipModal') }
+      if (workers.length) { show() } else { loadWorkers().then(show) }
+    })
+    $(document).on('click', '[data-edit-eq]', function () {
+      var row = findById(eqCache, $(this).data('edit-eq'))
+      if (!row) { window.HL.toast('未找到该设备，请刷新列表后重试', 'warning'); return }
+      var show = function () { fillEquipForm(row); openModal('equipModal') }
+      if (workers.length) { show() } else { loadWorkers().then(show) }
+    })
+    $('#eq-save').on('click', function () {
+      var code = $.trim($('#eq-code').val()), name = $.trim($('#eq-name').val())
+      if (!code) { window.HL.toast('请填写设备编号', 'warning'); $('#eq-code').focus(); return }
+      if (!name) { window.HL.toast('请填写设备名称', 'warning'); $('#eq-name').focus(); return }
+      var cycle = Number($('#eq-cycle').val())
+      if (!isFinite(cycle) || cycle < 1 || cycle > 3650 || Math.floor(cycle) !== cycle) {
+        window.HL.toast('巡检周期应为 1~3650 的整数（天）', 'warning'); $('#eq-cycle').focus(); return
+      }
+      var $owner = $('#eq-owner option:selected')
+      var payload = {
+        code: code,
+        name: name,
+        category: $('#eq-category').val(),
+        location: $.trim($('#eq-location').val()),
+        brand: $.trim($('#eq-brand').val()),
+        model: $.trim($('#eq-model').val()),
+        startDate: $('#eq-start').val() || null,
+        status: Number($('#eq-status').val()),
+        ownerId: Number($('#eq-owner').val()) || 0,
+        ownerName: $owner.data('name') || '',
+        inspectCycle: cycle,
+        remark: $.trim($('#eq-remark').val())
+      }
+      if (editingEqId) payload.id = editingEqId
+      var $btn = $(this)
+      $btn.prop('disabled', true)
+      api.equipment.save(payload).then(function (res) {
+        window.HL.toast((res && res.message) || '设备已保存', 'success')
+        closeModal('equipModal')
+        loadList()
+        loadStats()
+      }).catch(function (err) {
+        window.HL.toast(err.message || '保存设备失败', 'danger')
+      }).then(function () { $btn.prop('disabled', false) })
+    })
+    $(document).on('click', '[data-del-eq]', function () {
+      var row = findById(eqCache, $(this).data('del-eq'))
+      if (!row) { window.HL.toast('未找到该设备，请刷新列表后重试', 'warning'); return }
+      if (!confirm('确认删除设备「' + row.name + '」？\n其巡检计划与巡检记录将一并删除；已生成的维保工单会保留为历史记录。')) return
+      var $btn = $(this)
+      $btn.prop('disabled', true)
+      api.equipment.remove({ id: row.id }).then(function (res) {
+        window.HL.toast(typeof res === 'string' ? res : '设备已删除', 'success')
+        loadList()
+        loadStats()
+      }).catch(function (err) {
+        window.HL.toast(err.message || '删除设备失败', 'danger')
+      }).then(function () { $btn.prop('disabled', false) })
+    })
+
+    // ---------- 发起维保 ----------
+    $(document).on('click', '[data-maintain]', function () {
+      var row = findById(eqCache, $(this).data('maintain'))
+      if (!row) { window.HL.toast('未找到该设备，请刷新列表后重试', 'warning'); return }
+      maintainingEqId = row.id
+      $('#mt-equip').html(
+        '<div class="fw-semibold">' + esc(row.name) + ' <span class="text-secondary">（' + esc(row.code) + '）</span></div>' +
+        '<div class="mt-1">责任人：' + (row.ownerName ? esc(row.ownerName) : '未指定') + ' · 位置：' + (row.location ? esc(row.location) : '-') + ' · 状态：' + esc((D.equipStatus[row.status] || {}).label || '-') + '</div>'
+      )
+      $('#mt-title').val(row.name + ' 维保工单')
+      $('#mt-desc').val('')
+      $('#mt-priority').val('0')
+      openModal('maintainModal')
+    })
+    $('#mt-save').on('click', function () {
+      var title = $.trim($('#mt-title').val())
+      if (!title) { window.HL.toast('请填写工单标题', 'warning'); $('#mt-title').focus(); return }
+      if (!maintainingEqId) { window.HL.toast('设备信息已失效，请关闭弹窗重试', 'warning'); return }
+      var $btn = $(this)
+      $btn.prop('disabled', true)
+      api.equipment.maintain({
+        id: maintainingEqId,
+        title: title,
+        faultDesc: $.trim($('#mt-desc').val()),
+        priority: Number($('#mt-priority').val())
+      }).then(function (res) {
+        window.HL.toast((res && res.message) || '已生成维保工单', 'success')
+        closeModal('maintainModal')
+        loadList()
+        loadStats()
+      }).catch(function (err) {
+        window.HL.toast(err.message || '发起维保失败', 'danger')
+      }).then(function () { $btn.prop('disabled', false) })
+    })
+
+    // ---------- 电梯年检 / 维保 ----------
+    function loadElevators() {
+      var seq = ++elevSeq
+      var keyword = $.trim($('#el-keyword').val() || '')
+      $('#el-list').html(loadingBox('电梯台账加载中…'))
+      return api.elevator.list({ keyword: keyword }).then(function (list) {
+        if (seq !== elevSeq) return
+        elevCache = list || []
+        renderElevators()
+      }).catch(function (err) {
+        if (seq !== elevSeq) return
+        elevCache = []
+        $('#el-count').text('')
+        $('#el-list').html(errBox('电梯台账加载失败：' + (err.message || '未知错误'), 'elev'))
+        window.HL.toast(err.message || '电梯台账加载失败', 'danger')
+      })
+    }
+    function daysCell(d, label) {
+      if (d === null || d === undefined || d === '') return '<span class="text-secondary">-</span>'
+      d = Number(d)
+      if (d < 0) return '<span class="text-danger fw-semibold">' + (label === '年检' ? '超期 ' : '逾期 ') + Math.abs(d) + ' 天</span>'
+      if (d === 0) return '<span class="text-warning fw-semibold">今日</span>'
+      return '<span class="' + (d <= 30 ? 'text-warning fw-semibold' : '') + '">' + d + ' 天</span>'
+    }
+    function renderElevators() {
+      $('#el-count').text('共 ' + elevCache.length + ' 台')
+      if (!elevCache.length) {
+        $('#el-list').html(C.empty('暂无电梯记录', '可调整关键字，或点击右上角“新增电梯”登记年检与维保信息'))
+        return
+      }
+      var rows = elevCache.map(function (e) {
+        var badge = e.status === '超期' ? 'bg-danger' : (e.status === '临期' ? 'bg-warning text-dark' : 'bg-success')
+        return '<tr>' +
+          '<td class="fw-semibold text-nowrap">' + esc(e.elevatorCode) + '</td>' +
+          '<td>' + (e.building ? esc(e.building) : '<span class="text-secondary">-</span>') + '</td>' +
+          '<td class="small">' + (e.brand ? esc(e.brand) : '-') + '</td>' +
+          '<td class="small">' + (e.maintenanceUnit ? esc(e.maintenanceUnit) : '-') + '</td>' +
+          '<td class="small text-nowrap">' + (e.lastCheckDate ? esc(e.lastCheckDate) : '<span class="text-secondary">未年检</span>') + '<br><span class="text-secondary">下次 ' + esc(e.nextCheckDate || '-') + '</span></td>' +
+          '<td class="text-nowrap">' + daysCell(e.daysLeft, '年检') + '</td>' +
+          '<td class="small text-nowrap">' + (e.nextMaintenanceDate ? esc(e.nextMaintenanceDate) : '<span class="text-secondary">-</span>') + '</td>' +
+          '<td class="text-nowrap">' + daysCell(e.daysToMaintain, '维保') + '</td>' +
+          '<td><span class="badge ' + badge + '">' + esc(e.status || '正常') + '</span></td>' +
+          '<td><div class="d-flex gap-1 justify-content-end">' +
+            '<button type="button" class="btn btn-sm btn-outline-primary" data-edit-el="' + esc(e.id) + '"><i class="bi bi-pencil me-1"></i>编辑</button>' +
+            '<button type="button" class="btn btn-sm btn-outline-danger" data-del-el="' + esc(e.id) + '"><i class="bi bi-trash me-1"></i>删除</button>' +
+          '</div></td></tr>'
+      }).join('')
+      $('#el-list').html(
+        '<div class="table-responsive"><table class="table table-hover align-middle mb-0">' +
+        '<thead class="table-light"><tr>' +
+        '<th>梯号</th><th>楼栋</th><th>品牌</th><th>维保单位</th><th>年检（上次 / 下次）</th><th>年检剩余</th><th>下次维保</th><th>维保剩余</th><th>状态</th><th class="text-end">操作</th>' +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+      )
+    }
+    function resetElevatorForm() {
+      editingElId = null
+      $('#el-modal-title').text('新增电梯')
+      $('#el-code').val('')
+      $('#el-building').val('')
+      $('#el-brand').val('')
+      $('#el-unit').val('')
+      $('#el-last').val('')
+      $('#el-next').val('')
+      $('#el-maint').val('')
+      $('#el-remark').val('')
+    }
+    function fillElevatorForm(row) {
+      editingElId = row.id
+      $('#el-modal-title').text('编辑电梯')
+      $('#el-code').val(row.elevatorCode || '')
+      $('#el-building').val(row.building || '')
+      $('#el-brand').val(row.brand || '')
+      $('#el-unit').val(row.maintenanceUnit || '')
+      $('#el-last').val(row.lastCheckDate || '')
+      $('#el-next').val(row.nextCheckDate || '')
+      $('#el-maint').val(row.nextMaintenanceDate || '')
+      $('#el-remark').val(row.remark || '')
+    }
+    $('#btn-add-elev').on('click', function () { resetElevatorForm(); openModal('elevatorModal') })
+    $(document).on('click', '[data-edit-el]', function () {
+      var row = findById(elevCache, $(this).data('edit-el'))
+      if (!row) { window.HL.toast('未找到该电梯记录，请刷新列表后重试', 'warning'); return }
+      fillElevatorForm(row)
+      openModal('elevatorModal')
+    })
+    $('#el-save').on('click', function () {
+      var code = $.trim($('#el-code').val())
+      if (!code) { window.HL.toast('请填写梯号', 'warning'); $('#el-code').focus(); return }
+      if (!$('#el-next').val()) { window.HL.toast('请选择下次年检日期', 'warning'); $('#el-next').focus(); return }
+      var payload = {
+        elevatorCode: code,
+        building: $.trim($('#el-building').val()),
+        brand: $.trim($('#el-brand').val()),
+        maintenanceUnit: $.trim($('#el-unit').val()),
+        lastCheckDate: $('#el-last').val() || null,
+        nextCheckDate: $('#el-next').val() || null,
+        nextMaintenanceDate: $('#el-maint').val() || null,
+        remark: $.trim($('#el-remark').val())
+      }
+      if (editingElId) payload.id = editingElId
+      var $btn = $(this)
+      $btn.prop('disabled', true)
+      api.elevator.save(payload).then(function (res) {
+        window.HL.toast((res && res.message) || '电梯记录已保存', 'success')
+        closeModal('elevatorModal')
+        loadElevators()
+      }).catch(function (err) {
+        window.HL.toast(err.message || '保存电梯记录失败', 'danger')
+      }).then(function () { $btn.prop('disabled', false) })
+    })
+    $(document).on('click', '[data-del-el]', function () {
+      var row = findById(elevCache, $(this).data('del-el'))
+      if (!row) { window.HL.toast('未找到该电梯记录，请刷新列表后重试', 'warning'); return }
+      if (!confirm('确认删除电梯记录「' + row.elevatorCode + '」？')) return
+      var $btn = $(this)
+      $btn.prop('disabled', true)
+      api.elevator.remove({ id: row.id }).then(function (res) {
+        window.HL.toast(typeof res === 'string' ? res : '电梯记录已删除', 'success')
+        loadElevators()
+      }).catch(function (err) {
+        window.HL.toast(err.message || '删除电梯记录失败', 'danger')
+      }).then(function () { $btn.prop('disabled', false) })
+    })
+
+    // ---------- 筛选与重试 ----------
+    $('#btn-search').on('click', loadList)
+    $('#btn-reset').on('click', function () {
+      $('#f-category').val('')
+      $('#f-status').val('')
+      $('#f-keyword').val('')
+      loadList()
+    })
+    $('#f-category, #f-status').on('change', loadList)
+    $('#f-keyword').on('input', window.HL.debounce(loadList, 400))
+    $('#f-keyword').on('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); loadList() } })
+    $('#el-keyword').on('input', window.HL.debounce(loadElevators, 400))
+    $('#el-keyword').on('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); loadElevators() } })
+    $('#btn-el-refresh').on('click', loadElevators)
+    $(document).on('click', '[data-retry]', function () {
+      var what = $(this).data('retry')
+      if (what === 'stats') loadStats()
+      else if (what === 'list') loadList()
+      else if (what === 'elev') loadElevators()
+    })
+
+    // ---------- 初始化 ----------
+    var catOpts = ''
+    Object.keys(D.equipCategory).forEach(function (k) { catOpts += '<option value="' + esc(k) + '">' + esc(D.equipCategory[k]) + '</option>' })
+    $('#f-category').append(catOpts)
+    $('#eq-category').html(catOpts)
+
+    loadWorkers()
+    loadStats()
+    loadList()
+    loadElevators()
+  })
+  </script>
+</body>
+</html>

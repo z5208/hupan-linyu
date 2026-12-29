@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我的档案 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+  <style>
+    .min-w-0 { min-width: 0; }
+    .op-head { background: linear-gradient(135deg, #0f766e 0%, #16a34a 100%); color: #fff; border: 0; box-shadow: 0 10px 26px rgba(15, 118, 110, .22); position: relative; overflow: hidden; }
+    .op-head::after { content: ''; position: absolute; right: -36px; top: -56px; width: 180px; height: 180px; border-radius: 50%; background: rgba(255, 255, 255, .10); pointer-events: none; }
+    .op-head .op-avatar { width: 58px; height: 58px; font-size: 24px; background: rgba(255, 255, 255, .22); color: #fff; border: 1px solid rgba(255, 255, 255, .35); }
+    .op-head .op-sub { color: rgba(255, 255, 255, .86); font-size: 13px; }
+    .op-head .btn-edit { background: rgba(255, 255, 255, .16); color: #fff; border: 1px solid rgba(255, 255, 255, .38); }
+    .op-head .btn-edit:hover { background: rgba(255, 255, 255, .28); color: #fff; }
+    .op-status-chip { background: rgba(255, 255, 255, .22) !important; color: #fff !important; border: 1px solid rgba(255, 255, 255, .3); }
+    .op-info-item { background: #f8fafc; border: 1px solid #eef2f7; border-radius: 10px; padding: 10px 12px; height: 100%; }
+    .op-info-item .lbl { font-size: 12px; color: #64748b; margin-bottom: 3px; }
+    .op-info-item .val { font-weight: 600; color: #1e293b; word-break: break-word; }
+    .op-timeline { position: relative; padding-left: 18px; }
+    .op-timeline::before { content: ''; position: absolute; left: 4px; top: 6px; bottom: 6px; width: 2px; background: #e2e8f0; border-radius: 2px; }
+    .op-tl-item { position: relative; padding: 0 0 14px 8px; }
+    .op-tl-item:last-child { padding-bottom: 0; }
+    .op-tl-dot { position: absolute; left: -18px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: #16a34a; border: 2px solid #fff; box-shadow: 0 0 0 2px #e2e8f0; }
+    .op-readonly { background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 10px 12px; font-size: 13px; color: #475569; }
+    @media (max-width: 575.98px) {
+      .hl-card { padding: 14px 12px; }
+      .op-head { padding: 16px 14px; }
+    }
+  </style>
+</head>
+<body data-roles="owner" data-title="我的档案">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <div id="op-error"></div>
+
+        <!-- 个人卡片 -->
+        <div class="hl-card op-head">
+          <div class="d-flex flex-wrap align-items-center gap-3">
+            <span class="hl-avatar op-avatar" id="op-avatar">业</span>
+            <div class="flex-grow-1 min-w-0">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="fs-4 fw-bold" id="op-name">我的档案</span>
+                <span class="badge rounded-pill op-status-chip" id="op-status">—</span>
+                <span class="badge rounded-pill op-status-chip" id="op-id">业主编号 —</span>
+              </div>
+              <div class="op-sub mt-1"><i class="bi bi-geo-alt me-1"></i><span id="op-room">—</span></div>
+            </div>
+            <button type="button" class="btn btn-sm btn-edit" id="btn-edit-contact"><i class="bi bi-telephone me-1"></i>编辑联系方式</button>
+          </div>
+        </div>
+
+        <!-- 个人基本信息 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-person-vcard text-success"></i>个人基本信息</div>
+          <div class="mb-3 op-readonly">
+            <i class="bi bi-lock me-1"></i>姓名、楼栋房号、面积、户型、入住日期等基础信息为<b>只读</b>，如需变更请联系物业服务中心
+            <span class="text-nowrap">（<a href="tel:07928888666" class="text-decoration-none">0792-8888666</a>）</span>；您可自行修改手机号与紧急联系人。
+          </div>
+          <div id="op-info"><div class="text-secondary small py-3"><i class="bi bi-arrow-repeat me-1"></i>正在加载档案…</div></div>
+        </div>
+
+        <!-- 家庭成员 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-people text-success"></i>家庭成员 <span class="badge bg-light text-secondary border ms-1" id="op-member-count">0</span></div>
+          <div id="op-members"></div>
+        </div>
+
+        <!-- 宠物 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-heart text-success"></i>宠物 <span class="badge bg-light text-secondary border ms-1" id="op-pet-count">0</span></div>
+          <div id="op-pets"></div>
+        </div>
+
+        <!-- 名下车辆（vehicle.mine 可用时展示，否则整块隐藏） -->
+        <div class="hl-card d-none" id="vehicle-section">
+          <div class="hl-card-title"><i class="bi bi-car-front text-success"></i>名下车辆 <span class="badge bg-light text-secondary border ms-1" id="op-vehicle-count">0</span></div>
+          <div id="op-vehicles"></div>
+        </div>
+
+        <!-- 档案变更记录 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-clock-history text-success"></i>档案变更记录</div>
+          <div id="op-logs"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 编辑联系方式 Modal -->
+  <div class="modal fade" id="contactModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-telephone me-1 text-primary"></i>编辑联系方式</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-light border small mb-3">
+            <i class="bi bi-info-circle me-1"></i>仅可修改<b>手机号</b>与<b>紧急联系人</b>；姓名、楼栋房号、面积、户型、入住日期等基础信息为只读，如需变更请联系物业服务中心。
+          </div>
+          <label class="form-label" for="ct-phone">手机号</label>
+          <input type="text" class="form-control" id="ct-phone" maxlength="20" inputmode="tel" placeholder="请输入手机号">
+          <label class="form-label mt-3" for="ct-emergency">紧急联系人</label>
+          <input type="text" class="form-control" id="ct-emergency" maxlength="80" placeholder="如：家属 139****4011">
+          <div class="small text-secondary mt-2">修改后将逐字段记入档案变更记录，操作人显示为本人姓名。</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="ct-save"><i class="bi bi-check2 me-1"></i>保存修改</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    var HL = window.HL
+    var C = HL.C, esc = HL.escapeHtml, fmt = HL.fmt, D = HL.DICT
+    var buildings = D.buildings || []
+    var VEHICLE_STATUS = D.vehicleStatus || {}
+    var profile = null
+
+    function num(v) { var n = Number(v); return isNaN(n) ? 0 : n }
+    function areaText(v) { return num(v).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) }
+    function errBox(msg) { return '<div class="alert alert-danger mb-0"><i class="bi bi-exclamation-circle me-1"></i>' + esc(msg || '加载失败，请稍后重试') + '</div>' }
+    function buildingName(code) {
+      var hit = buildings.filter(function (b) { return b.id === code })[0]
+      return hit ? hit.name : (code || '-')
+    }
+    function statusLabel(st) { return num(st) === 1 ? '在住' : '迁出' }
+    function vehicleStatusBadge(st) {
+      return '<span class="badge ' + (VEHICLE_STATUS[st] || 'bg-secondary') + '">' + esc(st || '-') + '</span>'
+    }
+    function infoItem(label, valueHtml) {
+      return '<div class="col-sm-6 col-xl-4"><div class="op-info-item"><div class="lbl">' + esc(label) + '</div><div class="val">' + valueHtml + '</div></div></div>'
+    }
+    function busy(btn, on, label) {
+      var $b = $(btn)
+      if (on) {
+        if (!$b.data('html')) $b.data('html', $b.html())
+        $b.prop('disabled', true).html(label || '处理中…')
+      } else {
+        $b.prop('disabled', false)
+        if ($b.data('html')) { $b.html($b.data('html')); $b.removeData('html') }
+      }
+    }
+
+    // ---------------- 渲染 ----------------
+    function renderHead() {
+      var o = profile.owner || {}
+      $('#op-avatar').text((o.name || '业').slice(0, 1))
+      $('#op-name').text(o.name || '我的档案')
+      $('#op-status').text(statusLabel(o.status))
+      $('#op-id').text('业主编号 #' + num(o.id))
+      $('#op-room').text(buildingName(o.building) + ' · ' + (o.room || '—'))
+    }
+    function renderInfo() {
+      var o = profile.owner || {}
+      $('#op-info').html('<div class="row g-2 g-md-3">' +
+        infoItem('姓名', esc(o.name || '-')) +
+        infoItem('楼栋房号', esc(buildingName(o.building) + ' · ' + (o.room || '-'))) +
+        infoItem('建筑面积', areaText(o.area) + ' ㎡') +
+        infoItem('户型', esc(o.houseType || '-')) +
+        infoItem('入住日期', esc(o.moveInDate || '-')) +
+        infoItem('手机号', esc(o.phone || '未登记')) +
+        infoItem('紧急联系人', esc(o.emergencyContact || '未登记')) +
+        infoItem('证件号码', esc(o.idCard || '-')) +
+        infoItem('登记时间', esc(fmt.datetime(o.registeredAt))) +
+      '</div>')
+    }
+    function renderMembers() {
+      var list = profile.members || []
+      $('#op-member-count').text(list.length)
+      if (!list.length) {
+        $('#op-members').html(C.empty('暂无家庭成员登记', '如需补充家庭成员信息，请联系物业服务中心'))
+        return
+      }
+      $('#op-members').html('<div class="table-responsive"><table class="table table-hover align-middle mb-0">' +
+        '<thead><tr><th>姓名</th><th>关系</th><th>手机号</th><th>证件号后四位</th><th>入住日期</th><th>身份</th></tr></thead><tbody>' +
+        list.map(function (m) {
+          return '<tr>' +
+            '<td class="fw-semibold">' + esc(m.name || '-') + '</td>' +
+            '<td>' + esc(m.relation || '-') + '</td>' +
+            '<td class="text-nowrap">' + esc(m.phone || '-') + '</td>' +
+            '<td>' + (m.idLast4 ? '****' + esc(m.idLast4) : '-') + '</td>' +
+            '<td class="text-nowrap small">' + esc(m.moveInDate || '-') + '</td>' +
+            '<td>' + (m.isTenant ? '<span class="badge bg-warning text-dark">租户</span>' : '<span class="badge bg-light text-secondary border">家庭成员</span>') + '</td>' +
+          '</tr>'
+        }).join('') + '</tbody></table></div>')
+    }
+    function renderPets() {
+      var list = profile.pets || []
+      $('#op-pet-count').text(list.length)
+      if (!list.length) {
+        $('#op-pets').html(C.empty('暂无宠物登记', '如需登记宠物信息，请联系物业服务中心'))
+        return
+      }
+      $('#op-pets').html('<div class="table-responsive"><table class="table table-hover align-middle mb-0">' +
+        '<thead><tr><th>类型</th><th>名字</th><th>品种</th><th>疫苗日期</th><th>免疫证号</th></tr></thead><tbody>' +
+        list.map(function (p) {
+          return '<tr>' +
+            '<td><span class="badge bg-light text-dark border">' + esc(p.petType || '-') + '</span></td>' +
+            '<td class="fw-semibold">' + esc(p.name || '-') + '</td>' +
+            '<td>' + esc(p.breed || '-') + '</td>' +
+            '<td class="text-nowrap small">' + esc(p.vaccineDate || '-') + '</td>' +
+            '<td>' + esc(p.licenseNo || '-') + '</td>' +
+          '</tr>'
+        }).join('') + '</tbody></table></div>')
+    }
+    function renderLogs() {
+      var logs = profile.changeLogs || []
+      if (!logs.length) {
+        $('#op-logs').html(C.empty('暂无变更记录', '档案信息修改后，会在这里留下变更记录'))
+        return
+      }
+      $('#op-logs').html('<div class="op-timeline">' + logs.map(function (l) {
+        return '<div class="op-tl-item">' +
+          '<span class="op-tl-dot"></span>' +
+          '<div class="d-flex flex-wrap justify-content-between gap-2 align-items-start">' +
+            '<div><span class="badge bg-light text-dark border me-1">' + esc(l.fieldName || '-') + '</span>' +
+              '<span class="small text-secondary">' + esc(l.oldValue === '' ? '（空）' : l.oldValue) + '</span>' +
+              '<span class="small text-secondary mx-1"><i class="bi bi-arrow-right"></i></span>' +
+              '<span class="small fw-semibold">' + esc(l.newValue === '' ? '（空）' : l.newValue) + '</span></div>' +
+            '<div class="small text-secondary text-nowrap">' + esc(fmt.datetime(l.createdAt)) + '</div>' +
+          '</div>' +
+          '<div class="small text-secondary mt-1"><i class="bi bi-person me-1"></i>' + esc(l.operator || '-') + (l.remark ? ' · ' + esc(l.remark) : '') + '</div>' +
+        '</div>'
+      }).join('') + '</div>')
+    }
+    function renderVehicles(res) {
+      var list = Array.isArray(res) ? res : ((res && (res.list || res.vehicles)) || [])
+      $('#vehicle-section').removeClass('d-none')
+      $('#op-vehicle-count').text(list.length)
+      if (!list.length) {
+        $('#op-vehicles').html(C.empty('名下暂无车辆登记', '如需登记车辆，请联系物业服务中心'))
+        return
+      }
+      $('#op-vehicles').html('<div class="table-responsive"><table class="table table-hover align-middle mb-0">' +
+        '<thead><tr><th>车牌号</th><th>车位</th><th>类型</th><th>有效期至</th><th>状态</th></tr></thead><tbody>' +
+        list.map(function (v) {
+          return '<tr>' +
+            '<td class="fw-bold">' + esc(v.plateNo || v.plate_no || '-') + '</td>' +
+            '<td>' + esc(v.spaceCode || v.space_code || '-') + '</td>' +
+            '<td>' + esc(v.type || '-') + '</td>' +
+            '<td class="text-nowrap">' + esc(v.validUntil || v.valid_until || '-') + '</td>' +
+            '<td>' + vehicleStatusBadge(v.status) + '</td>' +
+          '</tr>'
+        }).join('') + '</tbody></table></div>')
+    }
+    function loadVehicles() {
+      var v = HL.api && HL.api.vehicle
+      if (!v || typeof v.mine !== 'function') {
+        $('#vehicle-section').addClass('d-none')
+        return
+      }
+      var req
+      try { req = v.mine() } catch (e) { $('#vehicle-section').addClass('d-none'); return }
+      Promise.resolve(req).then(function (res) {
+        renderVehicles(res)
+      }).catch(function () {
+        // 车辆接口不可用 / 无权限 / 异常时隐藏整个区块，不影响档案其他内容
+        $('#vehicle-section').addClass('d-none')
+      })
+    }
+    function render() {
+      if (!profile) return
+      renderHead()
+      renderInfo()
+      renderMembers()
+      renderPets()
+      renderLogs()
+    }
+
+    // ---------------- 加载 ----------------
+    function loadMe() {
+      $('#op-error').html('')
+      return HL.api.ownerArchive.me().then(function (res) {
+        profile = res || {}
+        render()
+        loadVehicles()
+      }).catch(function (err) {
+        var msg = err.message || '档案加载失败'
+        $('#op-error').html('<div class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2"><span><i class="bi bi-exclamation-circle me-1"></i>' + esc(msg) + '</span><button type="button" class="btn btn-sm btn-outline-danger" id="op-retry"><i class="bi bi-arrow-clockwise me-1"></i>重新加载</button></div>')
+        HL.toast(msg, 'danger')
+      })
+    }
+    $(document).on('click', '#op-retry', loadMe)
+
+    // ---------------- 编辑联系方式 ----------------
+    $('#btn-edit-contact').on('click', function () {
+      if (!profile || !profile.owner) { HL.toast('档案尚未加载完成，请稍后重试', 'warning'); return }
+      $('#ct-phone').val(profile.owner.phone || '')
+      $('#ct-emergency').val(profile.owner.emergencyContact || '')
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('contactModal')).show()
+    })
+    $('#ct-save').on('click', function () {
+      if (!profile || !profile.owner) { HL.toast('档案尚未加载完成，请稍后重试', 'warning'); return }
+      var btn = this
+      var payload = {
+        phone: $.trim($('#ct-phone').val()),
+        emergencyContact: $.trim($('#ct-emergency').val())
+      }
+      if (payload.phone.length > 20) { HL.toast('手机号不能超过 20 个字符', 'warning'); $('#ct-phone').focus(); return }
+      if (payload.emergencyContact.length > 80) { HL.toast('紧急联系人不能超过 80 个字', 'warning'); $('#ct-emergency').focus(); return }
+      if (payload.phone === (profile.owner.phone || '') && payload.emergencyContact === (profile.owner.emergencyContact || '')) {
+        HL.toast('联系方式未发生变化', 'info')
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('contactModal')).hide()
+        return
+      }
+      busy(btn, true, '保存中…')
+      HL.api.ownerArchive.updateMe(payload).then(function (res) {
+        profile = res || profile
+        render()
+        HL.toast('联系方式已更新，变更记录已留存', 'success')
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('contactModal')).hide()
+      }).catch(function (err) {
+        HL.toast(err.message || '更新联系方式失败', 'danger')
+      }).then(function () { busy(btn, false) })
+    })
+
+    // ---------------- 初始化 ----------------
+    loadMe()
+  })
+  </script>
+</body>
+</html>

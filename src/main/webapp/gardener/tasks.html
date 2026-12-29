@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我的养护 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+  <style>
+    .gt-hero { position: relative; overflow: hidden; background: linear-gradient(135deg, #0e7490 0%, #22c1a3 100%); color: #fff; border-radius: 16px; padding: 22px 24px; margin-bottom: 16px; box-shadow: 0 10px 26px rgba(14, 116, 144, .22); }
+    .gt-hero::after { content: ''; position: absolute; right: -34px; top: -46px; width: 190px; height: 190px; border-radius: 50%; background: rgba(255, 255, 255, .12); pointer-events: none; }
+    .gt-hero::before { content: ''; position: absolute; right: 96px; bottom: -62px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255, 255, 255, .08); pointer-events: none; }
+    .gt-greet { font-size: 24px; font-weight: 800; letter-spacing: .5px; line-height: 1.3; }
+    .gt-sub { font-size: 13px; opacity: .92; margin-top: 5px; max-width: 560px; }
+    .gt-date-chip { position: relative; z-index: 1; background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .28); color: #fff; border-radius: 30px; padding: 9px 16px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+    .gt-tabs .btn { border-radius: 20px; padding-left: 14px; padding-right: 14px; }
+    .gt-task-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px 16px 14px; height: 100%; display: flex; flex-direction: column; gap: 9px; transition: transform .15s ease, box-shadow .15s ease; box-shadow: 0 2px 10px rgba(15, 23, 42, .04); }
+    .gt-task-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(15, 23, 42, .09); }
+    .gt-task-card.is-done { background: #f8fafc; }
+    .gt-task-card.is-overdue { border-color: #fca5a5; background: #fffafa; box-shadow: inset 4px 0 0 #dc2626, 0 2px 10px rgba(15, 23, 42, .04); }
+    .gt-task-title { font-size: 16px; font-weight: 700; line-height: 1.4; color: #1e293b; }
+    .gt-meta { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; color: #64748b; line-height: 1.45; }
+    .gt-meta i { color: #94a3b8; margin-top: 2px; flex: none; }
+    .gt-meta.text-danger i { color: #dc2626; }
+    .gt-rec { display: flex; gap: 12px; padding: 13px 0; border-bottom: 1px dashed #e2e8f0; }
+    .gt-rec:last-child { border-bottom: 0; padding-bottom: 0; }
+    .gt-rec-thumbs { flex: none; }
+    .gt-rec-thumbs a { display: inline-block; margin: 0 0 6px 6px; }
+    .gt-rec-thumbs img { width: 68px; height: 50px; object-fit: cover; border-radius: 8px; border: 1px solid #e2e8f0; }
+    .photo-chip { position: relative; width: 78px; }
+    .photo-chip img { width: 78px; height: 58px; object-fit: cover; border-radius: 8px; border: 1px solid #e2e8f0; }
+    .photo-chip .rm { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; padding: 0; background-color: #fff; border-radius: 50%; box-shadow: 0 1px 5px rgba(15, 23, 42, .3); background-size: 10px; opacity: 1; }
+    @media (max-width: 575.98px) {
+      .admin-content { padding: 14px 12px 32px; }
+      .hl-card { padding: 14px 12px; }
+      .gt-hero { padding: 18px 16px; }
+      .gt-greet { font-size: 20px; }
+      .gt-rec { flex-direction: column; }
+      .gt-rec-thumbs { padding-left: 0; }
+      .gt-rec-thumbs a { margin-left: 0; margin-right: 6px; }
+    }
+  </style>
+</head>
+<body data-roles="greening,logistics,sysadmin" data-title="我的养护">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 问候 -->
+        <div class="gt-hero d-flex flex-wrap align-items-center justify-content-between gap-3">
+          <div>
+            <div class="gt-greet" id="gt-greet">您好，养护员</div>
+            <div class="gt-sub" id="gt-sub">正在加载今日养护任务…</div>
+          </div>
+          <div class="gt-date-chip"><i class="bi bi-calendar-heart me-1"></i><span id="gt-date"></span></div>
+        </div>
+
+        <!-- 统计卡 -->
+        <div class="row g-3 mb-2" id="gt-stats"></div>
+
+        <!-- 任务卡片 -->
+        <div class="hl-card">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="hl-card-title mb-0"><i class="bi bi-flower1 text-success"></i>我的养护任务</div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <div class="btn-group btn-group-sm gt-tabs" id="gt-tabs">
+                <button type="button" class="btn btn-outline-primary active" data-view="all">全部</button>
+                <button type="button" class="btn btn-outline-primary" data-view="0">待执行</button>
+                <button type="button" class="btn btn-outline-primary" data-view="1">进行中</button>
+                <button type="button" class="btn btn-outline-primary" data-view="2">已完成</button>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="gt-refresh" title="刷新"><i class="bi bi-arrow-clockwise"></i></button>
+            </div>
+          </div>
+          <div class="row g-3" id="gt-task-list"></div>
+        </div>
+
+        <!-- 最近养护记录 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-journal-check text-primary"></i>最近养护记录</div>
+          <div id="gt-record-list"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 完成打卡 Modal -->
+  <div class="modal fade" id="gtCheckinModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-check2-circle me-1 text-success"></i>完成打卡</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="gk-task-id">
+          <div class="alert alert-light border small mb-3" id="gk-task-info"></div>
+          <label class="form-label d-block">打卡结果 <span class="text-danger">*</span></label>
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <input type="radio" class="btn-check" name="gk-result" id="gk-result-done" value="完成" checked>
+            <label class="btn btn-outline-success" for="gk-result-done"><i class="bi bi-check-lg me-1"></i>完成</label>
+            <input type="radio" class="btn-check" name="gk-result" id="gk-result-abnormal" value="异常">
+            <label class="btn btn-outline-danger" for="gk-result-abnormal"><i class="bi bi-exclamation-triangle me-1"></i>异常</label>
+          </div>
+          <label class="form-label" for="gk-remark">备注 / 养护说明</label>
+          <textarea class="form-control" id="gk-remark" rows="3" maxlength="300" placeholder="如：已按养护标准完成修剪，现场清理完毕；如结果异常请说明具体问题"></textarea>
+          <label class="form-label mt-3" for="gk-photos">现场照片（可选，最多 9 张）</label>
+          <input type="file" class="form-control form-control-sm" id="gk-photos" accept="image/*" multiple>
+          <div class="small text-secondary mt-1">支持 jpg / png / webp，单张不超过 10MB；提交时自动上传。</div>
+          <div class="d-flex flex-wrap gap-2 mt-2" id="gk-photo-preview"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-success" id="gk-submit"><i class="bi bi-check2-circle me-1"></i>提交打卡</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    var HL = window.HL
+    var C = HL.C, esc = HL.escapeHtml, fmt = HL.fmt, D = HL.DICT
+    var user = HL.currentUser() || { name: '养护员', role: 'greening' }
+    var TYPE_BADGE = { '修剪': 'bg-info text-dark', '施肥': 'bg-success', '浇水': 'bg-primary', '病虫害': 'bg-danger', '补种': 'bg-warning text-dark' }
+    var tasksCache = [], recordsCache = [], currentView = 'all', gkFiles = []
+
+    function num(v) { var n = Number(v); return isNaN(n) ? 0 : n }
+    function errBox(msg) { return '<div class="alert alert-danger mb-0"><i class="bi bi-exclamation-circle me-1"></i>' + esc(msg || '加载失败，请稍后重试') + '</div>' }
+    function greenBadge(st) {
+      var s = D.greenStatus[st] || { label: '未知', badge: 'bg-secondary' }
+      return '<span class="badge rounded-pill ' + s.badge + '">' + esc(s.label) + '</span>'
+    }
+    function typeTag(type) {
+      return '<span class="badge ' + (TYPE_BADGE[type] || 'bg-secondary') + '">' + esc(type || '-') + '</span>'
+    }
+    function busy(btn, on, label) {
+      var $b = $(btn)
+      if (on) {
+        if (!$b.data('html')) $b.data('html', $b.html())
+        $b.prop('disabled', true).html(label || '处理中…')
+      } else {
+        $b.prop('disabled', false)
+        if ($b.data('html')) { $b.html($b.data('html')); $b.removeData('html') }
+      }
+    }
+
+    // ---------------- 问候与日期 ----------------
+    function initGreeting() {
+      var now = new Date()
+      var h = now.getHours()
+      var word = h < 6 ? '凌晨好' : h < 9 ? '早上好' : h < 12 ? '上午好' : h < 14 ? '中午好' : h < 18 ? '下午好' : '晚上好'
+      $('#gt-greet').text(word + '，' + (user.name || '养护员'))
+      var wk = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][now.getDay()]
+      $('#gt-date').text(now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日 · ' + wk)
+    }
+
+    // ---------------- 统计卡 ----------------
+    function renderStats(data) {
+      var tasks = data.tasks || []
+      var doing = tasks.filter(function (t) { return num(t.status) === 1 }).length
+      var done = tasks.filter(function (t) { return num(t.status) === 2 }).length
+      var pending = tasks.filter(function (t) { return num(t.status) === 0 }).length
+      var overdue = num(data.overdueCount)
+      $('#gt-stats').html(
+        C.statCard({ title: '今日待办', value: num(data.todayCount), icon: 'bi-sun', color: 'stat-card--orange', extra: '待执行共 ' + pending + ' 项' + (overdue ? ' · 超期 ' + overdue + ' 项' : '') }) +
+        C.statCard({ title: '进行中', value: doing, icon: 'bi-flower2', color: 'stat-card--cyan', extra: '已开始、待完成打卡' }) +
+        C.statCard({ title: '已完成', value: done, icon: 'bi-check2-circle', color: 'stat-card--green', extra: '累计完成养护任务' })
+      )
+    }
+    function renderHeroSub(data) {
+      var today = num(data.todayCount), overdue = num(data.overdueCount)
+      var prefix = user.role === 'greening' ? '' : '当前查看全部养护任务 · '
+      var tail = today ? '今日还有 ' + today + ' 项待办，' : '今日暂无待办，'
+      tail += overdue ? '有 ' + overdue + ' 项已超期，请优先处理。' : '感谢你守护小区的绿意。'
+      $('#gt-sub').text(prefix + tail)
+    }
+
+    // ---------------- 任务卡片 ----------------
+    function taskActions(t) {
+      var st = num(t.status)
+      if (st === 2) {
+        return '<span class="text-success small fw-bold"><i class="bi bi-check-circle-fill me-1"></i>已完成养护</span>'
+      }
+      var html = ''
+      if (st === 0) {
+        html += '<button type="button" class="btn btn-sm btn-primary flex-grow-1" data-gt-start="' + t.id + '"><i class="bi bi-play-fill me-1"></i>开始执行</button>'
+      }
+      html += '<button type="button" class="btn btn-sm btn-success flex-grow-1" data-gt-checkin="' + t.id + '"><i class="bi bi-check2-circle me-1"></i>完成打卡</button>'
+      return html
+    }
+    function renderTasks() {
+      var list = tasksCache
+      if (currentView !== 'all') {
+        list = list.filter(function (t) { return String(num(t.status)) === currentView })
+      }
+      if (!list.length) {
+        var emptyText = currentView === 'all' ? '暂无养护任务' : '当前筛选下暂无任务'
+        $('#gt-task-list').html('<div class="col-12">' + C.empty(emptyText, currentView === 'all' ? '后勤管理员派发养护任务后，会出现在这里' : '切换到“全部”查看其他任务') + '</div>')
+        return
+      }
+      var html = list.map(function (t) {
+        var st = num(t.status)
+        var overdue = !!t.overdue && st !== 2
+        var cls = 'gt-task-card' + (overdue ? ' is-overdue' : '') + (st === 2 ? ' is-done' : '')
+        var flags = typeTag(t.type)
+        if (overdue) flags += ' <span class="badge bg-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i>超期 ' + num(t.overdueDays) + ' 天</span>'
+        else if (t.today && st !== 2) flags += ' <span class="badge bg-primary">今日任务</span>'
+        return '<div class="col-md-6 col-xl-4"><div class="' + cls + '">' +
+          '<div class="d-flex justify-content-between align-items-start gap-2"><div class="d-flex flex-wrap gap-1">' + flags + '</div>' + greenBadge(st) + '</div>' +
+          '<div class="gt-task-title">' + esc(t.title) + '</div>' +
+          '<div class="gt-meta"><i class="bi bi-geo-alt"></i><span>区域：' + esc(t.areaName || '未设置区域') + '</span></div>' +
+          '<div class="gt-meta"><i class="bi bi-calendar3"></i><span>计划日期：' + esc(t.planDate || '未排期') + (t.cycle ? ' · ' + esc(t.cycle) : '') + '</span></div>' +
+          '<div class="gt-meta"><i class="bi bi-person"></i><span>责任人：' + esc(t.assigneeName || '未指派') + '</span></div>' +
+          (overdue ? '<div class="gt-meta text-danger fw-bold"><i class="bi bi-exclamation-triangle-fill"></i><span>已超期 ' + num(t.overdueDays) + ' 天，请尽快处理</span></div>' : '') +
+          (t.remark ? '<div class="small text-secondary" style="background:#f8fafc;border-radius:8px;padding:8px 10px"><i class="bi bi-chat-left-text me-1"></i>' + esc(t.remark) + '</div>' : '') +
+          '<div class="d-flex flex-wrap gap-2 mt-auto pt-1">' + taskActions(t) + '</div>' +
+        '</div></div>'
+      }).join('')
+      $('#gt-task-list').html(html)
+    }
+    $('#gt-tabs').on('click', 'button[data-view]', function () {
+      $('#gt-tabs button').removeClass('active')
+      $(this).addClass('active')
+      currentView = String($(this).data('view'))
+      renderTasks()
+    })
+
+    // ---------------- 最近养护记录 ----------------
+    function renderRecords(list) {
+      list = list || []
+      if (!list.length) {
+        $('#gt-record-list').html(C.empty('暂无养护记录', '完成打卡后，最近的养护记录会显示在这里'))
+        return
+      }
+      $('#gt-record-list').html(list.map(function (r) {
+        var badge = r.result === '异常' ? 'bg-danger' : 'bg-success'
+        var photos = Array.isArray(r.photos) ? r.photos : []
+        var thumbs = photos.length ? '<div class="gt-rec-thumbs d-flex flex-wrap">' + photos.map(function (p) {
+          var u = HL.fileUrl(p)
+          return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="养护照片" loading="lazy"></a>'
+        }).join('') + '</div>' : ''
+        return '<div class="gt-rec">' +
+          '<div class="flex-grow-1 min-w-0">' +
+            '<div class="d-flex flex-wrap align-items-center gap-2"><span class="fw-bold">' + esc(r.taskTitle || '-') + '</span>' +
+              '<span class="badge ' + badge + '">' + esc(r.result || '-') + '</span>' +
+              (photos.length ? '<span class="text-secondary small"><i class="bi bi-image me-1"></i>' + photos.length + ' 张照片</span>' : '') +
+            '</div>' +
+            '<div class="small text-secondary mt-1"><i class="bi bi-person me-1"></i>' + esc(r.executorName || '-') +
+              ' <span class="mx-1">·</span><i class="bi bi-clock me-1"></i>' + esc(fmt.datetime(r.executeTime)) + '</div>' +
+            (r.remark ? '<div class="small mt-1" style="color:#334155">' + esc(r.remark) + '</div>' : '') +
+          '</div>' + thumbs +
+        '</div>'
+      }).join(''))
+    }
+
+    // ---------------- 数据加载 ----------------
+    function loadMy() {
+      return HL.api.greening.my().then(function (data) {
+        data = data || {}
+        tasksCache = data.tasks || []
+        recordsCache = data.records || []
+        renderStats(data)
+        renderHeroSub(data)
+        renderTasks()
+        renderRecords(recordsCache)
+        return data
+      }).catch(function (err) {
+        $('#gt-task-list').html('<div class="col-12">' + errBox(err.message || '养护台数据加载失败') + '</div>')
+        $('#gt-record-list').html('')
+        HL.toast(err.message || '养护台数据加载失败', 'danger')
+      })
+    }
+    $('#gt-refresh').on('click', loadMy)
+
+    // ---------------- 开始执行 ----------------
+    $(document).on('click', '[data-gt-start]', function () {
+      var id = Number($(this).data('gt-start'))
+      var btn = this
+      busy(btn, true, '处理中…')
+      HL.api.greening.taskStart({ id: id }).then(function (msg) {
+        HL.toast(typeof msg === 'string' && msg ? msg : '任务已开始执行', 'success')
+        return loadMy()
+      }).catch(function (err) {
+        HL.toast(err.message || '开始执行失败', 'danger')
+      }).then(function () { busy(btn, false) })
+    })
+
+    // ---------------- 完成打卡 ----------------
+    function resetCheckinState() {
+      gkFiles.forEach(function (item) { try { URL.revokeObjectURL(item.url) } catch (e) { /* ignore */ } })
+      gkFiles = []
+      $('#gk-remark').val('')
+      $('#gk-photos').val('')
+      $('#gk-photo-preview').html('')
+      $('#gk-result-done').prop('checked', true)
+    }
+    function renderPreview() {
+      if (!gkFiles.length) { $('#gk-photo-preview').html(''); return }
+      $('#gk-photo-preview').html(gkFiles.map(function (item, i) {
+        return '<div class="photo-chip"><img src="' + esc(item.url) + '" alt="现场照片预览"><button type="button" class="btn-close rm" data-gk-remove="' + i + '" aria-label="移除照片"></button></div>'
+      }).join(''))
+    }
+    function openCheckin(id) {
+      var task = tasksCache.filter(function (x) { return x.id === id })[0]
+      if (!task) { HL.toast('任务信息已变化，请刷新后重试', 'warning'); return }
+      if (num(task.status) === 2) { HL.toast('该任务已完成打卡', 'warning'); return }
+      resetCheckinState()
+      $('#gk-task-id').val(task.id)
+      $('#gk-task-info').html(
+        '<div class="fw-bold mb-1">' + esc(task.title) + '</div>' +
+        '<div><i class="bi bi-geo-alt me-1"></i>' + esc(task.areaName || '未设置区域') + ' · ' + esc(task.type || '-') + ' · ' + greenBadge(num(task.status)) + '</div>' +
+        '<div class="text-secondary mt-1">计划日期：' + esc(task.planDate || '-') + ' · 责任人：' + esc(task.assigneeName || '-') +
+        (task.overdue ? ' · <span class="text-danger fw-bold">已超期 ' + num(task.overdueDays) + ' 天</span>' : '') + '</div>'
+      )
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('gtCheckinModal')).show()
+    }
+    $(document).on('click', '[data-gt-checkin]', function () { openCheckin(Number($(this).data('gt-checkin'))) })
+    $('#gtCheckinModal').on('hidden.bs.modal', resetCheckinState)
+    $('#gk-photos').on('change', function () {
+      var picked = Array.prototype.slice.call(this.files || [])
+      this.value = ''
+      var room = 9 - gkFiles.length
+      if (picked.length > room) {
+        HL.toast(room > 0 ? '最多上传 9 张照片，已保留前 ' + room + ' 张' : '最多上传 9 张照片，请先移除部分照片', 'warning')
+      }
+      picked.slice(0, Math.max(room, 0)).forEach(function (f) {
+        gkFiles.push({ file: f, url: URL.createObjectURL(f) })
+      })
+      renderPreview()
+    })
+    $(document).on('click', '[data-gk-remove]', function () {
+      var i = Number($(this).data('gk-remove'))
+      var item = gkFiles[i]
+      if (item) {
+        try { URL.revokeObjectURL(item.url) } catch (e) { /* ignore */ }
+        gkFiles.splice(i, 1)
+      }
+      renderPreview()
+    })
+    function uploadPhotos(files) {
+      var urls = []
+      var chain = Promise.resolve()
+      files.forEach(function (f) {
+        chain = chain.then(function () {
+          return HL.api.upload.upload(f, 'greening').then(function (res) {
+            if (res && res.url) urls.push(res.url)
+          })
+        })
+      })
+      return chain.then(function () { return urls })
+    }
+    $('#gk-submit').on('click', function () {
+      var btn = this
+      var taskId = Number($('#gk-task-id').val() || 0)
+      var result = $('input[name="gk-result"]:checked').val() || ''
+      var remark = $.trim($('#gk-remark').val())
+      if (!taskId) { HL.toast('缺少任务信息，请关闭弹窗后重新打开', 'warning'); return }
+      if (result !== '完成' && result !== '异常') { HL.toast('请选择打卡结果', 'warning'); return }
+      if (result === '异常' && !remark) { HL.toast('结果为异常时请填写异常说明', 'warning'); $('#gk-remark').focus(); return }
+      if (remark.length > 300) { HL.toast('备注不能超过 300 字', 'warning'); return }
+      busy(btn, true, '提交中…')
+      var files = gkFiles.map(function (x) { return x.file })
+      uploadPhotos(files).then(function (urls) {
+        return HL.api.greening.recordSave({ taskId: taskId, result: result, remark: remark, photos: urls })
+      }).then(function (res) {
+        HL.toast((res && res.message) || '打卡成功', 'success')
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('gtCheckinModal')).hide()
+        return loadMy()
+      }).catch(function (err) {
+        HL.toast(err.message || '提交打卡失败', 'danger')
+      }).then(function () { busy(btn, false) })
+    })
+
+    // ---------------- 初始化 ----------------
+    initGreeting()
+    loadMy()
+  })
+  </script>
+</body>
+</html>

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>看板统计 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+  <style>
+    .hl-metric-card { display: block; text-decoration: none; color: inherit; background: #fff; border: 1px solid #e6edf5; border-radius: 14px; padding: 13px 14px; height: 100%; transition: all .18s ease; box-shadow: 0 2px 8px rgba(15,23,42,.04); }
+    .hl-metric-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(14,116,144,.14); border-color: #a5f3fc; color: inherit; }
+    .hl-metric-top { display: flex; justify-content: space-between; align-items: flex-start; }
+    .hl-metric-ico { width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 16px; }
+    .hl-metric-val { font-size: 26px; font-weight: 800; line-height: 1.15; margin-top: 8px; color: #0f172a; }
+    .hl-metric-val small { font-size: 13px; font-weight: 600; color: #64748b; }
+    .hl-metric-label { font-size: 12.5px; color: #64748b; margin-top: 2px; }
+    .hl-metric-extra { font-size: 11.5px; color: #94a3b8; margin-top: 6px; }
+    .hl-alert-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 20px; padding: 4px 11px; font-size: 12.5px; font-weight: 600; text-decoration: none; margin: 0 6px 6px 0; border: 1px solid transparent; }
+    .hl-alert-chip.ok { background: #ecfdf5; color: #166534; border-color: #bbf7d0; }
+    .hl-alert-chip.warn { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+    .hl-alert-chip.danger { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+    #chart-building { width: 100%; }
+  </style>
+</head>
+<body data-roles="logistics,sysadmin" data-title="看板统计">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+        <div class="hl-page-head">
+          <div>
+            <h1>运营看板</h1>
+            <div class="sub">湖畔林语小区 · 物业后勤全貌：工单 · 设备 · 消防 · 安全 · 环境 · 车辆 · 人员</div>
+          </div>
+          <div class="actions">
+            <a class="btn btn-sm btn-outline-secondary" href="orders.html"><i class="bi bi-journal-text me-1"></i>报修工单</a>
+            <a class="btn btn-sm btn-outline-secondary" href="equipment.html"><i class="bi bi-cpu me-1"></i>设备台账</a>
+            <a class="btn btn-sm btn-outline-secondary" href="schedule.html"><i class="bi bi-calendar-week me-1"></i>排班调度</a>
+            <button class="btn btn-sm btn-primary" id="btn-dash-refresh"><i class="bi bi-arrow-clockwise me-1"></i>刷新数据</button>
+          </div>
+        </div>
+
+        <!-- 汇总卡片 -->
+        <div class="row g-3 mb-2" id="dash-stats"></div>
+
+        <!-- 平台运行态势（v5） -->
+        <div class="hl-card">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="hl-card-title mb-0"><i class="bi bi-heart-pulse text-primary"></i>平台运行态势<span class="ms-2 small text-secondary fw-normal">水 · 电 · 电梯 · 消防 随时可用</span></div>
+            <span class="small text-secondary" id="platform-updated"></span>
+          </div>
+          <div class="row g-2 g-md-3" id="platform-cards"><div class="col-12 text-secondary small">加载中…</div></div>
+          <div class="hl-card-title mt-3 mb-2"><i class="bi bi-bell text-warning"></i>待办提醒</div>
+          <div id="platform-alerts"><div class="small text-secondary">加载中…</div></div>
+        </div>
+
+        <!-- 紧急工单 -->
+        <div class="hl-card">
+          <div class="hl-card-title text-danger"><i class="bi bi-exclamation-octagon-fill"></i>待处理紧急/特急工单（优先派单）</div>
+          <div id="urgent-list"></div>
+        </div>
+
+        <!-- 图表区 -->
+        <div class="row g-3">
+          <div class="col-lg-7">
+            <div class="hl-card">
+              <div class="hl-card-title"><i class="bi bi-building text-primary"></i>各楼栋报修数量<span class="ms-1 small text-secondary fw-normal">（35 栋 · 可滚动查看）</span></div>
+              <div id="chart-building" style="height:440px"></div>
+            </div>
+          </div>
+          <div class="col-lg-5">
+            <div class="hl-card">
+              <div class="hl-card-title"><i class="bi bi-pie-chart text-primary"></i>工单状态分布</div>
+              <div id="chart-status" style="height:200px"></div>
+            </div>
+            <div class="hl-card">
+              <div class="hl-card-title"><i class="bi bi-star text-primary"></i>评价星级分布</div>
+              <div id="chart-eval" style="height:200px"></div>
+            </div>
+          </div>
+          <div class="col-lg-7">
+            <div class="hl-card">
+              <div class="hl-card-title"><i class="bi bi-activity text-primary"></i>近 7 天工单提交趋势</div>
+              <div id="chart-trend" style="height:280px"></div>
+            </div>
+          </div>
+          <div class="col-lg-5">
+            <div class="hl-card">
+              <div class="hl-card-title text-danger"><i class="bi bi-exclamation-diamond"></i>库存预警速览</div>
+              <div id="low-stock-list"></div>
+              <div class="hl-card-title mt-3"><i class="bi bi-calendar-check text-primary"></i>今日当班维修人员</div>
+              <div id="duty-list"></div>
+            </div>
+          </div>
+          <div class="col-12">
+            <div class="hl-card">
+              <div class="hl-card-title"><i class="bi bi-person-gear text-primary"></i>维修人员工单量排行</div>
+              <div id="chart-worker" style="height:260px"></div>
+            </div>
+          </div>
+          <div class="col-12">
+            <div class="hl-card">
+              <div class="hl-card-title"><i class="bi bi-clipboard-data text-primary"></i>维修人员绩效（完成量 / 平均工时 / 及时率 / 评分 / 回访）</div>
+              <div id="worker-report"><div class="text-secondary small">加载中…</div></div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/vendor/echarts/echarts.min.js"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    var C = window.HL.C, esc = window.HL.escapeHtml
+    var charts = []
+    var api = window.HL.api.dashboard
+
+    function initChart(id, option) {
+      var el = document.getElementById(id)
+      if (!el) return null
+      var chart = echarts.init(el)
+      chart.setOption(option)
+      charts.push(chart)
+      return chart
+    }
+
+    function renderSummary(s) {
+      $('#dash-stats').html(
+        C.statCard({ title: '累计报修', value: s.totalOrders, icon: 'bi-tools', color: 'stat-card--cyan', extra: '待处理 ' + s.pending + ' · 处理中 ' + s.processing + ' · 完成 ' + s.done }) +
+        C.statCard({ title: '处理及时率', value: s.onTimeRate + '%', icon: 'bi-lightning-charge', color: 'stat-card--green', extra: '按时完成/已完工单' }) +
+        C.statCard({ title: '待处理紧急', value: s.pendingUrgent, icon: 'bi-exclamation-octagon', color: 'stat-card--red', extra: '需优先派单' }) +
+        C.statCard({ title: '维修留档', value: s.totalArchives, icon: 'bi-archive', color: 'stat-card--purple', extra: '全部可检索归档' }) +
+        C.statCard({ title: '今日当班', value: s.todayDuty + ' 人次', icon: 'bi-calendar-check', color: 'stat-card--slate', extra: '早/晚/夜班' })
+      )
+    }
+
+    function metricCard(title, value, icon, color, extra, href) {
+      return '<div class="col-6 col-md-4 col-xl-3"><a class="hl-metric-card" href="' + href + '">' +
+        '<div class="hl-metric-top"><div><div class="hl-metric-label">' + esc(title) + '</div>' +
+        '<div class="hl-metric-val">' + value + '</div></div>' +
+        '<span class="hl-metric-ico" style="background:' + color + '"><i class="bi ' + icon + '"></i></span></div>' +
+        '<div class="hl-metric-extra">' + extra + '</div></a></div>'
+    }
+
+    function renderPlatform(p) {
+      var cards =
+        metricCard('设备完好率', p.equipmentGoodRate + '<small>%</small>', 'bi-cpu', 'linear-gradient(135deg,#0e7490,#22c1a3)', '设备 ' + p.equipmentGood + '/' + p.equipmentTotal + ' 台正常 · 维修中 ' + p.equipmentRepairing + ' 台', 'equipment.html') +
+        metricCard('巡检完成率', p.inspectionRate + '<small>%</small>', 'bi-clipboard2-check', 'linear-gradient(135deg,#0284c7,#38bdf8)', '本月巡检 ' + p.inspectionRecordsMonth + ' 次 · 计划 ' + p.planTotal + ' 项', 'inspection.html') +
+        metricCard('消防设施正常率', p.fireOkRate + '<small>%</small>', 'bi-fire', 'linear-gradient(135deg,#dc2626,#f97316)', '消防设施 ' + p.fireTotal + ' 处 · 临期 ' + p.fireExpiring + ' · 过期 ' + p.fireExpired, 'fire.html') +
+        metricCard('电梯年检到期', p.elevatorDue + '<small> 部</small>', 'bi-arrow-down-up', 'linear-gradient(135deg,#7c3aed,#a855f7)', '共 ' + p.elevatorTotal + ' 部 · 已超期 ' + p.elevatorOverdue + ' 部', 'fire.html') +
+        metricCard('今日访客 / 在访', p.visitorToday + '<small> / ' + p.visitorsIn + '</small>', 'bi-person-badge', 'linear-gradient(135deg,#0891b2,#22d3ee)', '待处置事件 ' + p.eventsOpen + ' 起 · 紧急 ' + p.eventsUrgentOpen + ' 起', 'security.html') +
+        metricCard('今日车辆通行', p.accessToday + '<small> 次</small>', 'bi-car-front', 'linear-gradient(135deg,#b45309,#f59e0b)', '临停收费 ¥' + (p.feeToday || 0) + ' · 车辆 ' + p.vehicleTotal + ' 辆', 'vehicles.html') +
+        metricCard('绿化养护完成率', p.greeningRate + '<small>%</small>', 'bi-tree', 'linear-gradient(135deg,#15803d,#4ade80)', '绿地 ' + p.greeningAreas + ' 处 · ' + p.greeningAreaSqm + ' ㎡ · 待执行 ' + p.greeningPending, 'greening.html') +
+        metricCard('证书到期提醒', (p.certExpiring + p.certExpired) + '<small> 张</small>', 'bi-patch-exclamation', 'linear-gradient(135deg,#be123c,#fb7185)', '持证 ' + p.certTotal + ' 张 · 30 天内到期 ' + p.certExpiring + ' · 过期 ' + p.certExpired, 'staff.html')
+      $('#platform-cards').html(cards)
+
+      function chip(text, cls, href) { return '<a class="hl-alert-chip ' + cls + '" href="' + href + '">' + text + '</a>' }
+      var alerts = ''
+      alerts += p.planOverdue ? chip('<i class="bi bi-clipboard-x"></i>巡检超期 ' + p.planOverdue + ' 项', 'danger', 'inspection.html') : chip('<i class="bi bi-check-circle"></i>巡检无超期', 'ok', 'inspection.html')
+      alerts += p.planToday ? chip('<i class="bi bi-clipboard-check"></i>今日待巡检 ' + p.planToday + ' 项', 'warn', 'inspection.html') : ''
+      alerts += p.fireExpired ? chip('<i class="bi bi-fire"></i>消防设施过期 ' + p.fireExpired + ' 处', 'danger', 'fire.html') : ''
+      alerts += p.fireExpiring ? chip('<i class="bi bi-hourglass-split"></i>消防临期 ' + p.fireExpiring + ' 处', 'warn', 'fire.html') : ''
+      alerts += p.elevatorOverdue ? chip('<i class="bi bi-arrow-down-up"></i>电梯年检超期 ' + p.elevatorOverdue + ' 部', 'danger', 'fire.html') : chip('<i class="bi bi-check-circle"></i>电梯年检无超期', 'ok', 'fire.html')
+      alerts += p.maintenanceOpen ? chip('<i class="bi bi-wrench-adjustable"></i>维保待处理 ' + p.maintenanceOpen + ' 单', 'warn', 'maintenance.html') : ''
+      alerts += p.eventsOpen ? chip('<i class="bi bi-exclamation-triangle"></i>安全事件待处置 ' + p.eventsOpen + ' 起', p.eventsUrgentOpen ? 'danger' : 'warn', 'security.html') : chip('<i class="bi bi-check-circle"></i>安全事件全部处置', 'ok', 'security.html')
+      alerts += p.vehicleExpired ? chip('<i class="bi bi-car-front"></i>车辆月租过期 ' + p.vehicleExpired + ' 辆', 'warn', 'vehicles.html') : ''
+      alerts += p.certExpiring + p.certExpired ? chip('<i class="bi bi-patch-exclamation"></i>证书到期 ' + (p.certExpiring + p.certExpired) + ' 张', 'warn', 'staff.html') : chip('<i class="bi bi-patch-check"></i>证书均在有效期内', 'ok', 'staff.html')
+      $('#platform-alerts').html(alerts)
+      $('#platform-updated').text('更新于 ' + window.HL.fmt.datetime(new Date()))
+    }
+
+    function loadPlatform() {
+      return api.platform().then(renderPlatform).catch(function (err) {
+        $('#platform-cards').html('<div class="col-12"><div class="alert alert-danger mb-0">' + esc(err.message) + '</div></div>')
+        $('#platform-alerts').html('')
+      })
+    }
+
+    function loadAll() {
+      loadPlatform()
+      Promise.all([
+        api.summary(), api.byBuilding(), api.trend(), api.statusDist(),
+        api.evalDist(), api.workerRank(), api.urgentPending(), api.lowStock(), api.onDutyWorkers()
+      ]).then(function (r) {
+        var summary = r[0], byBuilding = r[1], trend = r[2], statusDist = r[3],
+            evalDist = r[4], workerRank = r[5], urgent = r[6], lowStock = r[7], duty = r[8]
+
+        renderSummary(summary)
+
+        // 待处理紧急工单
+        $('#urgent-list').html(urgent.length
+          ? '<div class="table-responsive"><table class="table table-hover align-middle hl-urgent-table"><thead><tr>' +
+            '<th>工单号</th><th>紧急程度</th><th>业主 / 房号</th><th>故障</th><th>提交时间</th></tr></thead><tbody>' +
+            urgent.map(function (o) {
+              return '<tr class="' + (o.priority >= 2 ? 'urgent-row-super' : 'urgent-row') + '">' +
+                '<td class="fw-bold">' + esc(o.orderNo) + '</td>' +
+                '<td>' + C.priorityTag(o.priority) + '</td>' +
+                '<td>' + esc(o.ownerName) + ' · ' + esc(o.room) + '</td>' +
+                '<td>' + esc(o.faultType) + '</td>' +
+                '<td class="small text-secondary">' + window.HL.fmt.ago(o.createdAt) + '</td></tr>'
+            }).join('') + '</tbody></table></div>'
+          : '<div class="alert alert-success mb-0"><i class="bi bi-check-circle me-1"></i>暂无待处理紧急工单</div>')
+
+        // 各楼栋柱状图（35 栋 → 横向条形，可数据缩放）
+        var buildings = window.HL.DICT.buildings
+        var bNames = buildings.map(function (b) { return b.name }).reverse()
+        var bVals = buildings.map(function (b) { return byBuilding[b.id] || 0 }).reverse()
+        var bChart = initChart('chart-building', {
+          tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+          grid: { left: 62, right: 34, top: 10, bottom: 34 },
+          dataZoom: [{ type: 'inside', yAxisIndex: 0, startValue: 0, endValue: 15 }, { type: 'slider', yAxisIndex: 0, width: 12, right: 6, startValue: 0, endValue: 15, showDetail: false }],
+          xAxis: { type: 'value', minInterval: 1 },
+          yAxis: { type: 'category', data: bNames, axisLabel: { fontSize: 11, interval: 0 }, axisTick: { show: false } },
+          series: [{
+            type: 'bar', data: bVals, barMaxWidth: 13,
+            itemStyle: { color: '#0e7490', borderRadius: [0, 5, 5, 0] },
+            label: { show: true, position: 'right', fontSize: 10, color: '#475569' }
+          }]
+        })
+        if (bChart) bChart.resize()
+
+        // 状态分布环形
+        initChart('chart-status', {
+          tooltip: { trigger: 'item' },
+          legend: { bottom: 0, textStyle: { fontSize: 11 } },
+          series: [{
+            type: 'pie', radius: ['40%', '66%'], center: ['50%', '44%'], avoidLabelOverlap: true,
+            data: statusDist, color: ['#f59e0b', '#7c3aed', '#16a34a', '#94a3b8'],
+            label: { formatter: '{b} {c}' }
+          }]
+        })
+
+        // 评价分布
+        initChart('chart-eval', {
+          tooltip: { trigger: 'axis' },
+          grid: { left: 32, right: 12, top: 24, bottom: 22 },
+          xAxis: { type: 'category', data: evalDist.map(function (d) { return d.name }) },
+          yAxis: { type: 'value', minInterval: 1 },
+          series: [{
+            type: 'bar', data: evalDist.map(function (d) { return d.value }),
+            itemStyle: { color: '#f59e0b', borderRadius: [6, 6, 0, 0] },
+            label: { show: true, position: 'top' }
+          }]
+        })
+
+        // 趋势折线
+        initChart('chart-trend', {
+          tooltip: { trigger: 'axis' },
+          grid: { left: 36, right: 16, top: 30, bottom: 24 },
+          xAxis: { type: 'category', data: trend.days, boundaryGap: false },
+          yAxis: { type: 'value', minInterval: 1 },
+          series: [{
+            type: 'line', smooth: true, data: trend.counts,
+            areaStyle: { opacity: 0.18 },
+            itemStyle: { color: '#22c1a3' },
+            lineStyle: { width: 3 }
+          }]
+        })
+
+        // 工人排行（横向）
+        initChart('chart-worker', {
+          tooltip: { trigger: 'axis' },
+          grid: { left: 70, right: 40, top: 12, bottom: 20 },
+          xAxis: { type: 'value', minInterval: 1 },
+          yAxis: { type: 'category', data: workerRank.map(function (w) { return w.name }).reverse(), axisLabel: { fontSize: 11 } },
+          series: [{
+            type: 'bar', data: workerRank.map(function (w) { return w.value }).reverse(), barMaxWidth: 16,
+            itemStyle: { color: '#0e7490', borderRadius: [0, 6, 6, 0] },
+            label: { show: true, position: 'right' }
+          }]
+        })
+
+        // 库存预警速览
+        $('#low-stock-list').html(lowStock.length
+          ? lowStock.slice(0, 8).map(function (it) {
+              return '<div class="d-flex justify-content-between align-items-center border-bottom py-2">' +
+                '<span>' + esc(it.name) + '</span>' +
+                '<span class="badge bg-danger">余 ' + it.stock + esc(it.unit) + ' / 阈值 ' + it.threshold + '</span></div>'
+            }).join('') + (lowStock.length > 8 ? '<div class="small text-secondary mt-1">共 ' + lowStock.length + ' 项预警，<a href="inventory.html">查看全部</a></div>' : '')
+          : '<div class="text-secondary small">暂无库存预警</div>')
+
+        // 今日当班
+        $('#duty-list').html(duty.length
+          ? duty.map(function (name) { return '<span class="badge bg-info text-dark me-1 mb-1 fs-6">' + esc(name) + '</span>' }).join('')
+          : '<div class="text-secondary small">今日暂无排班</div>')
+      }).catch(function (err) {
+        $('#urgent-list').html('<div class="alert alert-danger mb-0">' + esc(err.message) + '</div>')
+      })
+
+      api.workerReport().then(function (rows) {
+        rows = rows || []
+        if (!rows.length) { $('#worker-report').html('<div class="text-secondary small">暂无数据</div>'); return }
+        $('#worker-report').html('<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+          '<th>维修人员</th><th>工种</th><th>完成量</th><th>平均工时(h)</th><th>及时率</th><th>平均评分</th><th>回访次数</th></tr></thead><tbody>' +
+          rows.map(function (w) {
+            return '<tr><td class="fw-bold">' + esc(w.name) + '<div class="small text-secondary">' + esc(w.skillLevel || '') + '</div></td>' +
+              '<td>' + esc(w.trade || '') + '</td>' +
+              '<td>' + w.doneCount + '</td>' +
+              '<td>' + (w.avgHours || 0) + '</td>' +
+              '<td>' + (w.doneCount ? w.onTimeRate + '%' : '-') + '</td>' +
+              '<td>' + (w.avgScore ? C.stars(Math.round(w.avgScore)) + ' ' + w.avgScore : '-') + '</td>' +
+              '<td>' + (w.followUps || 0) + '</td></tr>'
+          }).join('') + '</tbody></table></div>')
+      }).catch(function (err) { $('#worker-report').html('<div class="text-danger small">' + esc(err.message) + '</div>') })
+    }
+
+    $('#btn-dash-refresh').on('click', function () {
+      charts.forEach(function (c) { c.dispose() })
+      charts = []
+      loadAll()
+      window.HL.toast('数据已刷新', 'success', 1500)
+    })
+
+    loadAll()
+    window.addEventListener('beforeunload', function () { charts.forEach(function (c) { c.dispose() }) })
+    window.addEventListener('resize', function () { charts.forEach(function (c) { c.resize() }) })
+  })
+  </script>
+</body>
+</html>

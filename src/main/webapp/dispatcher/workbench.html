@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>接线工单 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css">
+</head>
+<body data-roles="dispatcher,logistics,sysadmin" data-title="接线工单工作台">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 代客报修 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-headset text-primary"></i>代客报修（接听业主电话，按描述生成工单）</div>
+          <div class="row g-3">
+            <div class="col-md-5">
+              <label class="form-label">检索业主 <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <input type="text" class="form-control" id="ow-keyword" placeholder="输入姓名 / 房号 / 手机号后 3 位检索">
+                <button class="btn btn-outline-secondary" id="btn-ow-search" type="button"><i class="bi bi-search"></i></button>
+              </div>
+              <select class="form-select mt-2" id="ow-owner"><option value="">-- 请先检索并选择业主 --</option></select>
+              <div class="form-text" id="ow-tip">选定业主后自动带出楼栋房号与联系电话。</div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">房号</label>
+              <input type="text" class="form-control" id="ow-room" placeholder="如：2栋3单元1202">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label">故障类型 <span class="text-danger">*</span></label>
+              <select class="form-select" id="ow-type"></select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label">紧急程度</label>
+              <select class="form-select" id="ow-priority">
+                <option value="0">普通</option>
+                <option value="1">紧急</option>
+                <option value="2">特急（突发情况）</option>
+              </select>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label">报修模板（选填，自动带出描述）</label>
+              <select class="form-select" id="ow-template"><option value="">-- 不使用模板 --</option></select>
+            </div>
+            <div class="col-md-8">
+              <label class="form-label">故障描述 <span class="text-danger">*</span></label>
+              <textarea class="form-control" id="ow-desc" rows="3" placeholder="按业主口述如实记录：故障现象、发生时间、影响范围等"></textarea>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label">现场照片 / 附件 <span class="text-danger">*</span><span class="small text-secondary fw-normal ms-1">（至少 1 张，代报必传）</span></label>
+              <input type="file" class="form-control" id="ow-files" accept="image/*,.pdf,.doc,.docx" multiple>
+              <div class="d-flex flex-wrap gap-2 mt-2" id="ow-file-preview"></div>
+            </div>
+            <div class="col-md-6 d-flex align-items-end">
+              <div class="form-check form-switch me-3">
+                <input class="form-check-input" type="checkbox" id="ow-auto" checked>
+                <label class="form-check-label" for="ow-auto">
+                  提交后<b>自动接单并派单</b>
+                  <span class="text-secondary small">（工种匹配 → 当班优先 → 在工最少）</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="col-12 d-flex gap-2">
+              <button class="btn btn-primary px-4" id="btn-ow-submit"><i class="bi bi-send me-1"></i>生成工单</button>
+              <button class="btn btn-outline-secondary" id="btn-ow-reset">重置</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 待处理工单 -->
+        <div class="hl-card">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="hl-card-title mb-0"><i class="bi bi-lightning-charge text-warning"></i>待处理工单（可一键自动派单）</div>
+            <button class="btn btn-sm btn-warning" id="btn-auto-all"><i class="bi bi-magic me-1"></i>一键自动派单（全部待处理）</button>
+          </div>
+          <div id="pending-list"><div class="text-secondary small">加载中…</div></div>
+        </div>
+
+        <!-- 近期工单 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-journal-text text-primary"></i>近期工单</div>
+          <div class="hl-toolbar">
+            <select class="form-select form-select-sm" style="width:120px" id="f-status">
+              <option value="">全部状态</option>
+              <option value="0">待处理</option>
+              <option value="1">处理中</option>
+              <option value="2">已完成</option>
+              <option value="3">已取消</option>
+            </select>
+            <input type="text" class="form-control form-control-sm" style="width:200px" id="f-keyword" placeholder="工单号/业主/描述">
+          </div>
+          <div id="recent-list"></div>
+          <nav class="mt-3"><ul class="pagination pagination-sm justify-content-center" id="ws-pager"></ul></nav>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/guard.js"></script>
+  <script src="../assets/js/layout-admin.js"></script>
+  <script>
+  $(function () {
+    var C = window.HL.C, esc = window.HL.escapeHtml, fmt = window.HL.fmt
+    var page = 1, pageSize = 10, total = 0
+    var attachments = []
+    var templates = []
+    var ownersCache = []
+
+    // ---------- 字典与模板 ----------
+    window.HL.api.dict.publicAll().then(function (d) {
+      var types = (d && d.faultTypes) || window.HL.DICT.faultTypes
+      $('#ow-type').html(types.map(function (t) { return '<option>' + esc(t) + '</option>' }).join(''))
+      loadTemplates($('#ow-type').val())
+    }).catch(function () {
+      $('#ow-type').html(window.HL.DICT.faultTypes.map(function (t) { return '<option>' + esc(t) + '</option>' }).join(''))
+    })
+    function loadTemplates(type) {
+      window.HL.api.dict.templates({ faultType: type }).then(function (list) {
+        templates = list || []
+        $('#ow-template').html('<option value="">-- 不使用模板 --</option>' + templates.map(function (t, i) {
+          return '<option value="' + i + '">' + esc(t.title) + '</option>'
+        }).join(''))
+      }).catch(function () { templates = [] })
+    }
+    $('#ow-type').on('change', function () { loadTemplates($(this).val()) })
+    $('#ow-template').on('change', function () {
+      var i = $(this).val()
+      if (i === '') return
+      var t = templates[Number(i)]
+      if (t) $('#ow-desc').val(t.content)
+    })
+
+    // ---------- 业主检索 ----------
+    function searchOwners() {
+      var kw = $('#ow-keyword').val().trim()
+      window.HL.api.order.owners({ keyword: kw }).then(function (list) {
+        ownersCache = list || []
+        if (!ownersCache.length) {
+          $('#ow-owner').html('<option value="">未找到业主，请换个关键字</option>')
+          return
+        }
+        $('#ow-owner').html('<option value="">-- 请选择业主（共 ' + ownersCache.length + ' 条）--</option>' + ownersCache.map(function (o) {
+          return '<option value="' + o.id + '" data-room="' + esc(o.room) + '" data-phone="' + esc(o.phone || '') + '">' +
+            esc(o.name) + ' · ' + esc(o.room) + ' · ' + esc(o.phone || '') + '</option>'
+        }).join(''))
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    }
+    $('#btn-ow-search').on('click', searchOwners)
+    $('#ow-keyword').on('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); searchOwners() } })
+    $('#ow-keyword').on('input', window.HL.debounce(searchOwners, 400))
+    $('#ow-owner').on('change', function () {
+      var opt = $(this).find('option:selected')
+      if (!opt.val()) return
+      $('#ow-room').val(opt.data('room') || '')
+      $('#ow-tip').html('<i class="bi bi-check-circle text-success me-1"></i>已选择：' + esc(opt.text()))
+    })
+    searchOwners()
+
+    // ---------- 附件 ----------
+    $('#ow-files').on('change', function () {
+      var files = Array.prototype.slice.call(this.files)
+      this.value = ''
+      files.forEach(function (file) {
+        window.HL.api.upload.upload(file, 'repair_order').then(function (res) {
+          attachments.push(res)
+          renderOwFiles()
+        }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+      })
+    })
+
+    function renderOwFiles() {
+      $('#ow-file-preview').html(attachments.map(function (a, i) {
+        return '<span class="position-relative d-inline-block"><img src="' + window.HL.fileUrl(a.url) + '" class="hl-photo" data-photo="1" title="点击放大"><button type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0 py-0 px-1" data-ow-file-del="' + i + '"><i class="bi bi-x"></i></button></span>'
+      }).join(''))
+    }
+    $(document).on('click', '[data-ow-file-del]', function () {
+      attachments.splice(Number($(this).data('ow-file-del')), 1)
+      renderOwFiles()
+    })
+
+    // ---------- 提交 ----------
+    $('#btn-ow-submit').on('click', function () {
+      var ownerId = Number($('#ow-owner').val())
+      if (!ownerId) { window.HL.toast('请先检索并选择业主', 'warning'); return }
+      var faultType = $('#ow-type').val()
+      var desc = $('#ow-desc').val().trim()
+      if (!faultType || !desc) { window.HL.toast('请填写故障类型与描述', 'warning'); return }
+      if (!attachments.length) { window.HL.toast('请至少上传 1 张故障现场照片', 'warning'); return }
+      var btn = $(this).prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>提交中…')
+      window.HL.api.order.dispatcherSubmit({
+        ownerId: ownerId,
+        room: $('#ow-room').val().trim(),
+        faultType: faultType,
+        description: desc,
+        priority: $('#ow-priority').val(),
+        autoDispatch: $('#ow-auto').prop('checked'),
+        photos: attachments.map(function (a) { return a.url }),
+        fileIds: attachments.map(function (a) { return a.id })
+      }).then(function (res) {
+        var order = res && res.order ? res.order : res
+        var msg = '工单已生成：' + (order && order.orderNo ? order.orderNo : '')
+        if (res && res.dispatch) {
+          msg += '，已自动派单给 ' + res.dispatch.workerName + '（' + res.dispatch.strategy + '）'
+        }
+        window.HL.toast(msg, 'success', 5000)
+        resetForm()
+        loadPending(); loadRecent()
+      }).catch(function (err) {
+        window.HL.toast(err.message, 'danger')
+      }).then(function () {
+        btn.prop('disabled', false).html('<i class="bi bi-send me-1"></i>生成工单')
+      })
+    })
+    function resetForm() {
+      attachments = []
+      $('#ow-file-preview').html('')
+      $('#ow-desc').val('')
+      $('#ow-priority').val('0')
+      $('#ow-template').val('')
+    }
+    $('#btn-ow-reset').on('click', resetForm)
+
+    // ---------- 待处理 & 自动派单 ----------
+    function loadPending() {
+      window.HL.api.order.list({ status: 0, page: 1, pageSize: 50 }).then(function (res) {
+        var list = (res && res.list) || []
+        if (!list.length) { $('#pending-list').html('<div class="text-success small"><i class="bi bi-check-circle me-1"></i>暂无待处理工单</div>'); return }
+        $('#pending-list').html('<div class="table-responsive"><table class="table table-hover align-middle hl-urgent-table"><thead><tr>' +
+          '<th>工单号</th><th>业主 / 房号</th><th>故障</th><th>紧急</th><th>提交时间</th><th class="text-end">操作</th></tr></thead><tbody>' +
+          list.map(function (o) {
+            var cls = o.priority >= 2 ? 'urgent-row-super' : o.priority === 1 ? 'urgent-row' : ''
+            return '<tr class="' + cls + '"><td class="fw-bold">' + esc(o.orderNo) + '</td>' +
+              '<td>' + esc(o.ownerName) + '<div class="small text-secondary">' + esc(o.room) + '</div></td>' +
+              '<td>' + esc(o.faultType) + '<div class="small text-secondary text-ellipsis" style="max-width:220px">' + esc(o.description) + '</div></td>' +
+              '<td>' + C.priorityTag(o.priority) + '</td>' +
+              '<td class="small text-secondary">' + fmt.ago(o.createdAt) + '</td>' +
+              '<td class="text-end"><button class="btn btn-sm btn-warning" data-auto="' + o.id + '"><i class="bi bi-magic me-1"></i>自动派单</button></td></tr>'
+          }).join('') + '</tbody></table></div>')
+      }).catch(function (err) { $('#pending-list').html('<div class="text-danger small">' + esc(err.message) + '</div>') })
+    }
+    $(document).on('click', '[data-auto]', function () {
+      var id = Number($(this).data('auto'))
+      var btn = $(this).prop('disabled', true)
+      window.HL.api.order.autoDispatch({ id: id }).then(function (r) {
+        window.HL.toast('已自动派单给 ' + r.workerName + '（' + r.strategy + '）', 'success', 5000)
+        loadPending(); loadRecent()
+      }).catch(function (err) {
+        window.HL.toast(err.message, 'danger')
+        btn.prop('disabled', false)
+      })
+    })
+    $('#btn-auto-all').on('click', function () {
+      if (!window.confirm('将按策略为所有待处理工单自动接单并派单，确认继续？')) return
+      var btn = $(this).prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>派单中…')
+      window.HL.api.order.autoDispatchAll().then(function (r) {
+        window.HL.toast('批量自动派单完成：成功 ' + r.dispatched + ' 单，失败 ' + r.failed + ' 单', r.failed ? 'warning' : 'success', 5000)
+        loadPending(); loadRecent()
+      }).catch(function (err) {
+        window.HL.toast(err.message, 'danger')
+      }).then(function () {
+        btn.prop('disabled', false).html('<i class="bi bi-magic me-1"></i>一键自动派单（全部待处理）')
+      })
+    })
+
+    // ---------- 近期工单 ----------
+    function loadRecent() {
+      window.HL.api.order.list({
+        status: $('#f-status').val(), keyword: $('#f-keyword').val().trim(),
+        page: page, pageSize: pageSize
+      }).then(function (res) {
+        var list = (res && res.list) || []
+        total = (res && res.total) || 0
+        renderPager()
+        if (!list.length) { $('#recent-list').html(C.empty('暂无工单')); return }
+        $('#recent-list').html('<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+          '<th>工单号</th><th>业主 / 房号</th><th>故障</th><th>紧急</th><th>状态</th><th>维修人员</th><th>提交时间</th></tr></thead><tbody>' +
+          list.map(function (o) {
+            var cls = o.priority >= 2 ? 'urgent-row-super' : o.priority === 1 ? 'urgent-row' : ''
+            return '<tr class="' + cls + '"><td class="fw-bold">' + esc(o.orderNo) + '</td>' +
+              '<td>' + esc(o.ownerName) + '<div class="small text-secondary">' + esc(o.room) + '</div></td>' +
+              '<td>' + esc(o.faultType) + '</td>' +
+              '<td>' + C.priorityTag(o.priority) + '</td>' +
+              '<td>' + C.statusBadge(o.status) + '</td>' +
+              '<td>' + esc(o.assignedWorkerName || '-') + '</td>' +
+              '<td class="small text-secondary">' + fmt.ago(o.createdAt) + '</td></tr>'
+          }).join('') + '</tbody></table></div>')
+      }).catch(function (err) { $('#recent-list').html('<div class="text-danger small">' + esc(err.message) + '</div>') })
+    }
+    function renderPager() {
+      var pages = Math.max(Math.ceil(total / pageSize), 1)
+      var html = '<li class="page-item' + (page <= 1 ? ' disabled' : '') + '"><a class="page-link" href="javascript:void(0)" data-p="' + (page - 1) + '">上一页</a></li>'
+      for (var i = 1; i <= pages; i++) {
+        html += '<li class="page-item' + (i === page ? ' active' : '') + '"><a class="page-link" href="javascript:void(0)" data-p="' + i + '">' + i + '</a></li>'
+      }
+      html += '<li class="page-item' + (page >= pages ? ' disabled' : '') + '"><a class="page-link" href="javascript:void(0)" data-p="' + (page + 1) + '">下一页</a></li>'
+      html += '<li class="page-item disabled"><span class="page-link">共 ' + total + ' 条</span></li>'
+      $('#ws-pager').html(html)
+    }
+    $(document).on('click', '#ws-pager a[data-p]', function () {
+      var p = Number($(this).data('p'))
+      if (p < 1) return
+      page = p
+      loadRecent()
+    })
+    $('#f-status').on('change', function () { page = 1; loadRecent() })
+    $('#f-keyword').on('input', window.HL.debounce(function () { page = 1; loadRecent() }, 300))
+
+    loadPending()
+    loadRecent()
+  })
+  </script>
+</body>
+</html>

@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>系统管理 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+</head>
+<body data-roles="sysadmin" data-title="系统管理">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 用户管理 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-people text-primary"></i>用户与角色管理（5 类角色：系统管理员 / 后勤管理员 / 维修人员 / 业主 / 游客）</div>
+          <div class="hl-toolbar">
+            <select class="form-select form-select-sm" style="width:140px" id="u-role"><option value="">全部角色</option></select>
+            <input type="text" class="form-control form-control-sm" style="width:220px" id="u-keyword" placeholder="搜索用户名/姓名/手机号">
+            <button class="btn btn-sm btn-primary ms-auto" data-bs-toggle="modal" data-bs-target="#userModal"><i class="bi bi-person-plus me-1"></i>新增用户</button>
+          </div>
+          <div id="user-list"></div>
+        </div>
+
+        <!-- 基础数据 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-houses text-primary"></i>基础数据：楼栋信息（业主登记时引用）</div>
+          <div id="building-list"></div>
+        </div>
+
+        <!-- 公告维护 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-megaphone text-primary"></i>门户公告维护</div>
+          <div class="hl-toolbar">
+            <button class="btn btn-sm btn-primary ms-auto" data-bs-toggle="modal" data-bs-target="#noticeModal"><i class="bi bi-plus-lg me-1"></i>新增公告</button>
+          </div>
+          <div id="notice-list"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 用户 Modal -->
+  <div class="modal fade" id="userModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header"><h6 class="modal-title" id="um-title">新增用户</h6><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="row g-2">
+            <div class="col-md-6 mb-1"><label class="form-label">用户名 <span class="text-danger">*</span></label><input class="form-control" id="um-username"></div>
+            <div class="col-md-6 mb-1"><label class="form-label">密码 <span class="text-danger">*</span></label><input class="form-control" id="um-password" value="123456"></div>
+            <div class="col-md-6 mb-1"><label class="form-label">姓名 <span class="text-danger">*</span></label><input class="form-control" id="um-name"></div>
+            <div class="col-md-6 mb-1"><label class="form-label">手机号</label><input class="form-control" id="um-phone"></div>
+            <div class="col-md-6 mb-1"><label class="form-label">角色 <span class="text-danger">*</span></label>
+              <select class="form-select" id="um-role">
+                <option value="owner">业主</option><option value="worker">维修人员</option>
+                <option value="logistics">后勤管理员</option><option value="dispatcher">接线员</option><option value="sysadmin">系统管理员</option>
+              </select>
+            </div>
+            <div class="col-md-6 mb-1" id="um-worker-fields">
+              <label class="form-label">工种（维修人员）</label><input class="form-control" id="um-trade" placeholder="如：水电维修">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button class="btn btn-primary" id="um-save">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 公告 Modal -->
+  <div class="modal fade" id="noticeModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header"><h6 class="modal-title">新增公告</h6><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <label class="form-label">标题 <span class="text-danger">*</span></label>
+          <input class="form-control" id="nt-title">
+          <label class="form-label mt-2">内容 <span class="text-danger">*</span></label>
+          <textarea class="form-control" id="nt-content" rows="3"></textarea>
+          <div class="form-check form-switch mt-2">
+            <input class="form-check-input" type="checkbox" id="nt-top">
+            <label class="form-check-label" for="nt-top">置顶公告</label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button class="btn btn-primary" id="nt-save">发布</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    var C = window.HL.C, esc = window.HL.escapeHtml, fmt = window.HL.fmt
+    var ROLES = window.HL.DICT.role
+
+    $('#u-role').append(Object.keys(ROLES).map(function (k) { return '<option value="' + k + '">' + ROLES[k].label + '</option>' }).join(''))
+
+    function renderUsers() {
+      window.HL.api.user.list({ role: $('#u-role').val(), keyword: $('#u-keyword').val().trim() }).then(function (list) {
+        if (!list.length) { $('#user-list').html(C.empty('暂无用户')); return }
+        $('#user-list').html('<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+          '<th>ID</th><th>用户名</th><th>姓名</th><th>手机号</th><th>角色</th><th>状态</th><th>注册时间</th><th class="text-end">操作</th></tr></thead><tbody>' +
+          list.map(function (u) {
+            var role = ROLES[u.role] || { label: '-', color: '#64748b' }
+            return '<tr><td class="small text-secondary">' + u.id + '</td>' +
+              '<td class="fw-bold">' + esc(u.username) + '</td>' +
+              '<td>' + C.avatar(u.name, role.color) + ' <span class="ms-1">' + esc(u.name) + '</span></td>' +
+              '<td>' + esc(u.phone || '-') + '</td>' +
+              '<td><span class="badge" style="background:' + role.color + '">' + role.label + '</span></td>' +
+              '<td>' + (u.enabled ? '<span class="badge bg-success">正常</span>' : '<span class="badge bg-secondary">停用</span>') + '</td>' +
+              '<td class="small text-secondary">' + fmt.date(u.createdAt) + '</td>' +
+              '<td class="text-end">' +
+              '<button class="btn btn-sm btn-outline-primary" data-reset="' + u.id + '" title="重置为 123456"><i class="bi bi-key"></i></button> ' +
+              '<button class="btn btn-sm ' + (u.enabled ? 'btn-outline-danger' : 'btn-outline-success') + '" data-toggle="' + u.id + '">' + (u.enabled ? '停用' : '启用') + '</button>' +
+              '</td></tr>'
+          }).join('') + '</tbody></table></div>')
+      })
+    }
+    $('#u-role').on('change', renderUsers)
+    $('#u-keyword').on('input', renderUsers)
+
+    $(document).on('click', '[data-reset]', function () {
+      var id = Number($(this).data('reset'))
+      if (!confirm('确认将该用户密码重置为 123456？')) return
+      window.HL.api.user.resetPassword({ id: id }).then(function () { window.HL.toast('密码已重置为 123456', 'success') })
+        .catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+    $(document).on('click', '[data-toggle]', function () {
+      window.HL.api.user.toggleEnabled(Number($(this).data('toggle'))).then(function () {
+        window.HL.toast('操作成功', 'success'); renderUsers()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+
+    $('#um-role').on('change', function () {
+      $('#um-worker-fields').toggle($(this).val() === 'worker')
+    })
+    $('#um-save').on('click', function () {
+      var payload = {
+        username: $('#um-username').val().trim(),
+        password: $('#um-password').val(),
+        name: $('#um-name').val().trim(),
+        phone: $('#um-phone').val().trim(),
+        role: $('#um-role').val(),
+        trade: $('#um-trade').val().trim()
+      }
+      window.HL.api.user.create(payload).then(function () {
+        window.HL.toast('用户创建成功', 'success')
+        bootstrap.Modal.getInstance(document.getElementById('userModal')).hide()
+        $('#um-username').val(''); $('#um-name').val(''); $('#um-phone').val(''); $('#um-trade').val('')
+        renderUsers()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+
+    // 楼栋基础数据
+    function renderBuildings() {
+      var list = window.HL.DICT.buildings
+      $('#building-list').html('<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr>' +
+        '<th>楼栋编码</th><th>名称</th><th>单元数</th><th>楼层</th><th>户数</th></tr></thead><tbody>' +
+        list.map(function (b) {
+          return '<tr><td><span class="badge bg-primary">' + b.id + '</span></td><td class="fw-bold">' + esc(b.name) + '</td>' +
+            '<td>' + b.units + '</td><td>' + b.floors + '</td><td>' + (b.units * b.floors * 2) + '</td></tr>'
+        }).join('') + '</tbody></table></div>')
+    }
+
+    // 公告维护（后端接口，Mock 模式下由内存数据合成）
+    function renderNotices() {
+      window.HL.api.user.noticeList().then(function (list) {
+        list = list || []
+        $('#notice-list').html(list.length ? '<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+          '<th>标题</th><th>发布时间</th><th>置顶</th><th class="text-end">操作</th></tr></thead><tbody>' +
+          list.map(function (n) {
+            return '<tr><td class="fw-bold">' + esc(n.title) + '</td>' +
+              '<td class="small text-secondary">' + fmt.datetime(n.time) + '</td>' +
+              '<td>' + (n.top ? '<span class="badge bg-danger">置顶</span>' : '-') + '</td>' +
+              '<td class="text-end"><button class="btn btn-sm btn-outline-danger" data-del-notice="' + n.id + '">删除</button></td></tr>'
+          }).join('') + '</tbody></table></div>' : C.empty('暂无公告'))
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    }
+    $(document).on('click', '[data-del-notice]', function () {
+      var id = $(this).data('del-notice')
+      if (!confirm('确认删除该公告？')) return
+      window.HL.api.user.noticeDelete(id).then(function () {
+        window.HL.toast('公告已删除', 'success'); renderNotices()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+    $('#nt-save').on('click', function () {
+      var title = $('#nt-title').val().trim()
+      var content = $('#nt-content').val().trim()
+      if (!title || !content) { window.HL.toast('请填写标题与内容', 'warning'); return }
+      window.HL.api.user.noticeCreate({ title: title, content: content, top: $('#nt-top').prop('checked') })
+        .then(function () {
+          window.HL.toast('公告已发布', 'success')
+          bootstrap.Modal.getInstance(document.getElementById('noticeModal')).hide()
+          $('#nt-title').val(''); $('#nt-content').val(''); $('#nt-top').prop('checked', false)
+          renderNotices()
+        }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+
+    function init() {
+      $('#um-worker-fields').hide()
+      renderUsers()
+      renderBuildings()
+      renderNotices()
+    }
+    init()
+  })
+  </script>
+
+<!-- 数据字典维护 -->
+<div class="hl-card">
+  <div class="hl-card-title"><i class="bi bi-book text-primary"></i>数据字典维护（故障类型 / 楼栋）</div>
+  <div class="hl-toolbar">
+    <select class="form-select form-select-sm" style="width:140px" id="dict-type">
+      <option value="fault_type">故障类型</option>
+      <option value="building">楼栋</option>
+    </select>
+    <input class="form-control form-control-sm" style="width:130px" id="dict-key" placeholder="键（如 water）">
+    <input class="form-control form-control-sm" style="width:150px" id="dict-value" placeholder="显示值（如 水管漏水）">
+    <button class="btn btn-sm btn-primary" id="dict-add"><i class="bi bi-plus-lg me-1"></i>新增</button>
+  </div>
+  <div id="dict-list"></div>
+</div>
+<script>
+  $(function () {
+
+    function renderDict() {
+      window.HL.api.dict.all().then(function (d) {
+        var items = (d && d.items) || []
+        var type = $('#dict-type').val()
+        var rows = items.filter(function (i) { return i.dictType === type })
+        if (!rows.length) { $('#dict-list').html('<div class="text-secondary small">暂无字典项</div>'); return }
+        $('#dict-list').html('<div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead><tr>' +
+          '<th>键</th><th>显示值</th><th>排序</th><th>状态</th><th class="text-end">操作</th></tr></thead><tbody>' +
+          rows.map(function (i) {
+            return '<tr><td class="small">' + window.HL.escapeHtml(i.dictKey) + '</td>' +
+              '<td>' + window.HL.escapeHtml(i.dictValue) + '</td>' +
+              '<td>' + (i.sortNo || 0) + '</td>' +
+              '<td>' + (i.enabled ? '<span class="badge bg-success">启用</span>' : '<span class="badge bg-secondary">停用</span>') + '</td>' +
+              '<td class="text-end"><button class="btn btn-sm btn-outline-danger" data-dict-del="' + i.id + '">删除</button></td></tr>'
+          }).join('') + '</tbody></table></div>')
+      }).catch(function (err) { $('#dict-list').html('<div class="text-danger small">' + err.message + '</div>') })
+    }
+    $('#dict-type').on('change', renderDict)
+    $('#dict-add').on('click', function () {
+      var payload = { dictType: $('#dict-type').val(), dictKey: $('#dict-key').val().trim(),
+        dictValue: $('#dict-value').val().trim(), sortNo: 99 }
+      if (!payload.dictKey || !payload.dictValue) { window.HL.toast('请填写键与显示值', 'warning'); return }
+      window.HL.api.dict.save(payload).then(function () {
+        window.HL.toast('字典项已新增', 'success')
+        $('#dict-key').val(''); $('#dict-value').val('')
+        renderDict()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+    $(document).on('click', '[data-dict-del]', function () {
+      if (!window.confirm('确认删除该字典项？')) return
+      window.HL.api.dict.remove({ id: Number($(this).data('dict-del')) }).then(function () {
+        window.HL.toast('已删除', 'success'); renderDict()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+    renderDict()
+
+    // 公告富文本工具条：对 textarea 选区加粗/斜体/列表
+    var toolbar = '<div class="btn-group btn-group-sm mb-1" id="nt-toolbar">' +
+      '<button type="button" class="btn btn-outline-secondary" data-wrap="b"><b>B</b></button>' +
+      '<button type="button" class="btn btn-outline-secondary" data-wrap="i"><i>I</i></button>' +
+      '<button type="button" class="btn btn-outline-secondary" data-wrap="u"><u>U</u></button>' +
+      '<button type="button" class="btn btn-outline-secondary" data-wrap="ul">列表</button>' +
+      '<button type="button" class="btn btn-outline-secondary" id="nt-attach">附件</button>' +
+      '</div><input type="file" id="nt-attach-file" class="d-none" multiple>'
+    $('#nt-content').before(toolbar)
+    $('#nt-toolbar button').on('click', function () {
+      var tag = $(this).data('wrap')
+      var el = document.getElementById('nt-content')
+      if (!el) return
+      var start = el.selectionStart, end = el.selectionEnd
+      var val = el.value
+      var sel = val.substring(start, end) || '文本'
+      var wrapped = tag === 'ul' ? '<ul><li>' + sel + '</li></ul>' : '<' + tag + '>' + sel + '</' + tag + '>'
+      el.value = val.substring(0, start) + wrapped + val.substring(end)
+      el.focus()
+      el.selectionStart = el.selectionEnd = start + wrapped.length
+    })
+
+    // 公告附件：上传后以链接形式插入内容
+    $('#nt-attach').on('click', function () { $('#nt-attach-file').click() })
+    $('#nt-attach-file').on('change', function () {
+      var files = Array.prototype.slice.call(this.files)
+      this.value = ''
+      files.forEach(function (file) {
+        window.HL.api.upload.upload(file, 'notice').then(function (res) {
+          var el = document.getElementById('nt-content')
+          var link = '<a href="' + window.HL.fileUrl(res.url) + '" target="_blank">📎 ' + res.fileName + '</a>'
+          el.value = el.value + '\n' + link
+          window.HL.toast('附件已插入公告内容', 'success')
+        }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+      })
+    })
+  })
+  </script>
+</body>
+</html>

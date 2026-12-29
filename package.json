@@ -1,0 +1,26 @@
+{
+  "name": "hupan-linyu-build-tools",
+  "private": true,
+  "version": "1.0.0",
+  "description": "湖畔林语后勤管理平台 · 构建与验证辅助脚本（Java 后端依赖见 pom.xml，前端第三方库已本地化于 webapp/assets/vendor）",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test:e2e": "node scripts/e2e-test.mjs",
+    "test:pages": "node scripts/page-smoke.mjs",
+    "test:buttons": "node scripts/button-smoke.mjs",
+    "reset:db": "node scripts/reset-db.mjs",
+    "fetch:libs": "node scripts/fetch-libs.mjs",
+    "fetch:tomcat": "node scripts/fetch-tomcat.mjs",
+    "build:bundle": "node scripts/build-bundle.mjs",
+    "update:vendor": "node scripts/fetch-libs.mjs && node scripts/fetch-extra-libs.mjs",
+    "gen:qr": "node scripts/gen-qr.mjs",
+    "test:message": "node scripts/test-message-route.mjs",
+    "test:browser": "node tools/browser-modal-smoke.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1",
+    "puppeteer-core": "^26.1.0",
+    "qrcode": "^1.5.4",
+    "tough-cookie": "^6.1.0"
+  }
+}

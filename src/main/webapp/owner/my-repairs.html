@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我的报修 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+</head>
+<body data-roles="owner" data-title="我的报修">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 我要报修入口 -->
+        <div class="hl-card d-flex flex-wrap justify-content-between align-items-center">
+          <div>
+            <div class="fw-bold fs-6">业主线上报修</div>
+            <div class="text-secondary small mt-1">填写故障信息与照片，可保存草稿；紧急情况请优先拨打应急热线。</div>
+          </div>
+          <button class="btn btn-warning px-4" data-bs-toggle="modal" data-bs-target="#repairModal">
+            <i class="bi bi-plus-lg me-1"></i>我要报修
+          </button>
+        </div>
+
+        <!-- 统计 -->
+        <div class="row g-3 mb-2" id="mine-stats"></div>
+
+        <!-- 列表 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-journal-text text-primary"></i>我的报修单</div>
+          <div class="hl-toolbar">
+            <div class="btn-group btn-group-sm" id="mine-tabs">
+              <button class="btn btn-outline-primary active" data-status="">全部</button>
+              <button class="btn btn-outline-primary" data-status="0">待处理</button>
+              <button class="btn btn-outline-primary" data-status="1">处理中</button>
+              <button class="btn btn-outline-primary" data-status="2">已完成</button>
+              <button class="btn btn-outline-secondary" data-status="draft">草稿</button>
+            </div>
+            <input type="text" class="form-control form-control-sm ms-auto" style="max-width:240px" id="mine-keyword" placeholder="搜索工单号/故障描述">
+          </div>
+          <div id="mine-list"></div>
+          <nav class="mt-3"><ul class="pagination pagination-sm justify-content-center" id="mine-pager"></ul></nav>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 新建报修 Modal -->
+  <div class="modal fade" id="repairModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-tools me-1"></i>提交报修单</h6>
+          <button class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label">房号（自动读取）</label>
+              <input type="text" class="form-control" id="r-room" readonly>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">故障类型 <span class="text-danger">*</span></label>
+              <select class="form-select" id="r-type"></select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">紧急程度</label>
+              <select class="form-select" id="r-priority">
+                <option value="0">普通</option>
+                <option value="1">紧急（影响日常生活）</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label">报修模板（选择后自动带出描述）</label>
+              <select class="form-select" id="r-template"><option value="">-- 不使用模板，自行填写 --</option></select>
+            </div>
+            <div class="col-12">
+              <label class="form-label">故障描述 <span class="text-danger">*</span></label>
+              <textarea class="form-control" id="r-desc" rows="3" placeholder="请描述故障现象、发生时间、影响范围等"></textarea>
+            </div>
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="r-auto">
+                <label class="form-check-label" for="r-auto">提交后自动派单（系统按「工种匹配 → 当班优先 → 在工最少」自动接单并指派维修人员）</label>
+              </div>
+            </div>
+            <div class="col-12">
+              <label class="form-label">故障现场照片 <span class="text-danger">*</span><span class="small text-secondary fw-normal ms-1">（至少 1 张，提交必传）</span></label>
+              <input type="file" class="form-control" id="r-photos" accept="image/*,.pdf,.doc,.docx" multiple>
+              <div class="form-text">支持图片与 PDF/Word，单文件 ≤ 10MB，上传后自动保存到服务器</div>
+              <div class="d-flex flex-wrap gap-2 mt-2" id="r-photo-preview"></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" id="btn-draft"><i class="bi bi-save me-1"></i>保存草稿</button>
+          <button class="btn btn-primary" id="btn-submit"><i class="bi bi-send me-1"></i>提交报修</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 工单详情 Modal -->
+  <div class="modal fade" id="detailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title" id="d-title"></h6>
+          <button class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="d-body"></div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    var C = window.HL.C, esc = window.HL.escapeHtml, fmt = window.HL.fmt
+    var user = window.HL.currentUser()
+    var owner = { name: user.name, building: 'B1', room: '待分配', id: 0 }
+    var curStatus = ''
+    var page = 1, pageSize = 10, total = 0
+    var attachments = []   // [{id,url,fileName}]
+    var editingId = 0      // 0=新建，>0=编辑草稿
+    var templates = []
+
+    // ---------- 初始化 ----------
+    window.HL.api.auth.profile().then(function (res) {
+      if (res && res.owner) {
+        owner = res.owner
+        $('#r-room').val(owner.room)
+      } else {
+        window.HL.toast('未找到业主档案，请重新登录或联系管理员', 'warning')
+      }
+      loadDict()
+      renderStats()
+      renderList()
+    }).catch(function (err) {
+      window.HL.toast(err.message || '加载业主档案失败', 'danger')
+    })
+
+    function loadDict() {
+      window.HL.api.dict.publicAll().then(function (d) {
+        var types = (d && d.faultTypes) || window.HL.DICT.faultTypes
+        $('#r-type').html(types.map(function (t) { return '<option>' + esc(t) + '</option>' }).join(''))
+        loadTemplates($('#r-type').val())
+      }).catch(function () {
+        $('#r-type').html(window.HL.DICT.faultTypes.map(function (t) { return '<option>' + esc(t) + '</option>' }).join(''))
+      })
+    }
+
+    function loadTemplates(faultType) {
+      window.HL.api.dict.templates({ faultType: faultType }).then(function (list) {
+        templates = list || []
+        $('#r-template').html('<option value="">-- 不使用模板，自行填写 --</option>' + templates.map(function (t, i) {
+          return '<option value="' + i + '">' + esc(t.title) + '</option>'
+        }).join(''))
+      }).catch(function () { templates = [] })
+    }
+    $('#r-type').on('change', function () { loadTemplates($(this).val()) })
+    $('#r-template').on('change', function () {
+      var i = $(this).val()
+      if (i === '') return
+      var t = templates[Number(i)]
+      if (t) $('#r-desc').val(t.content)
+    })
+
+    // ---------- 附件上传（真实上传到服务器） ----------
+    $('#r-photos').on('change', function () {
+      var files = Array.prototype.slice.call(this.files)
+      this.value = ''
+      files.forEach(function (file) {
+        window.HL.api.upload.upload(file, 'repair_order').then(function (res) {
+          attachments.push(res)
+          renderAttachments()
+        }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+      })
+    })
+
+    function renderAttachments() {
+      $('#r-photo-preview').html(attachments.map(function (a, i) {
+        var isImg = /\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(a.url || a.fileName || '')
+        var body = isImg
+          ? '<img src="' + window.HL.fileUrl(a.url) + '" class="hl-photo" data-photo="1" title="点击放大">'
+          : '<div class="hl-photo d-flex align-items-center justify-content-center small text-secondary"><i class="bi bi-file-earmark me-1"></i>附件</div>'
+        return '<div class="position-relative">' + body +
+          '<button type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0" data-att-del="' + i + '"><i class="bi bi-x"></i></button></div>'
+      }).join(''))
+    }
+    $(document).on('click', '[data-att-del]', function () {
+      attachments.splice(Number($(this).data('att-del')), 1)
+      renderAttachments()
+    })
+
+    // ---------- 打开报修弹窗（新建 / 编辑草稿） ----------
+    function openRepair(order) {
+      editingId = order ? order.id : 0
+      $('#repairModal').find('.modal-title').html(editingId ? '<i class="bi bi-pencil-square me-1"></i>编辑草稿' : '<i class="bi bi-tools me-1"></i>提交报修单')
+      $('#btn-submit').html(editingId ? '<i class="bi bi-send me-1"></i>提交报修' : '<i class="bi bi-send me-1"></i>提交报修')
+      if (order) {
+        $('#r-type').val(order.faultType)
+        $('#r-priority').val(order.priority || 0)
+        $('#r-desc').val(order.description)
+        attachments = (order.attachments || []).map(function (a) { return { id: a.id, url: a.url, fileName: a.fileName } })
+        loadTemplates(order.faultType)
+      } else {
+        $('#r-desc').val('')
+        $('#r-priority').val('0')
+        attachments = []
+        loadTemplates($('#r-type').val())
+      }
+      renderAttachments()
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('repairModal')).show()
+    }
+    $('[data-bs-target="#repairModal"]').on('click', function () { openRepair(null) })
+
+    // ---------- 提交 / 存草稿 ----------
+    function doSubmit(draft) {
+      var payload = {
+        room: owner.room,
+        faultType: $('#r-type').val(),
+        description: $('#r-desc').val().trim(),
+        priority: $('#r-priority').val(),
+        autoDispatch: $('#r-auto').prop('checked'),
+        photos: attachments.map(function (a) { return a.url }),
+        fileIds: attachments.map(function (a) { return a.id }),
+        draft: draft
+      }
+      if (!draft && (!payload.faultType || !payload.description)) {
+        window.HL.toast('请填写故障类型与描述', 'warning')
+        return
+      }
+      if (!draft && !attachments.length) {
+        window.HL.toast('请至少上传 1 张故障现场照片后再提交', 'warning')
+        return
+      }
+      var p = editingId
+        ? window.HL.api.order.updateDraft($.extend({ id: editingId }, payload))
+        : window.HL.api.order.submit(payload)
+      p.then(function (order) {
+        var msg = draft ? '草稿已保存' : '报修提交成功，工单号：' + (order && order.orderNo ? order.orderNo : '')
+        if (order && order.dispatch) {
+          msg += '，已自动派单给 ' + order.dispatch.workerName
+        }
+        window.HL.toast(msg, 'success')
+        bootstrap.Modal.getInstance(document.getElementById('repairModal')).hide()
+        attachments = []; editingId = 0
+        renderList(); renderStats()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    }
+    $('#btn-submit').on('click', function () { doSubmit(false) })
+    $('#btn-draft').on('click', function () { doSubmit(true) })
+
+    // ---------- 列表 ----------
+    function renderList() {
+      var params = { page: page, pageSize: pageSize }
+      if (curStatus === 'draft') params.onlyDraft = true
+      else if (curStatus !== '') params.status = curStatus
+      var kw = $('#mine-keyword').val().trim()
+      if (kw) params.keyword = kw
+
+      window.HL.api.order.list(params).then(function (res) {
+        var list = (res && res.list) || []
+        total = (res && res.total) || 0
+        renderPager()
+        if (!list.length) {
+          $('#mine-list').html(C.empty('暂无报修单', '点击右上角「我要报修」创建'))
+          return
+        }
+        $('#mine-list').html('<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+          '<th>工单号</th><th>故障类型</th><th>紧急程度</th><th>提交时间</th><th>状态</th><th class="text-end">操作</th></tr></thead><tbody>' +
+          list.map(function (o) {
+            var urgent = o.priority >= 1 ? 'urgent-row' + (o.priority >= 2 ? '-super' : '') : ''
+            var ops = '<button class="btn btn-sm btn-outline-primary" data-detail="' + o.id + '">详情 / 进度</button>'
+            if (o.draft) {
+              ops += ' <button class="btn btn-sm btn-outline-secondary" data-edit-draft="' + o.id + '">编辑</button>' +
+                     ' <button class="btn btn-sm btn-primary" data-submit-draft="' + o.id + '">提交</button>'
+            } else if (o.status === 0 || o.status === 1) {
+              ops += ' <button class="btn btn-sm btn-outline-danger" data-cancel="' + o.id + '">取消报修</button>'
+            } else if (o.status === 2 && o.evaluation == null) {
+              ops += ' <button class="btn btn-sm btn-warning" data-eval="' + o.id + '">去评价</button>'
+            }
+            return '<tr class="' + urgent + '">' +
+              '<td class="fw-bold">' + esc(o.orderNo) + '</td>' +
+              '<td>' + esc(o.faultType) + '<div class="small text-secondary text-ellipsis" style="max-width:240px">' + esc(o.description) + '</div></td>' +
+              '<td>' + C.priorityTag(o.priority) + '</td>' +
+              '<td class="small text-secondary">' + fmt.datetime(o.createdAt) + '</td>' +
+              '<td>' + C.statusBadge(o.status) + (o.draft ? ' <span class="badge bg-secondary">草稿</span>' : '') + '</td>' +
+              '<td class="text-end">' + ops + '</td></tr>'
+          }).join('') + '</tbody></table></div>')
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    }
+
+    function renderPager() {
+      var pages = Math.max(Math.ceil(total / pageSize), 1)
+      var html = '<li class="page-item' + (page <= 1 ? ' disabled' : '') + '"><a class="page-link" href="javascript:void(0)" data-p="' + (page - 1) + '">上一页</a></li>'
+      for (var i = 1; i <= pages; i++) {
+        html += '<li class="page-item' + (i === page ? ' active' : '') + '"><a class="page-link" href="javascript:void(0)" data-p="' + i + '">' + i + '</a></li>'
+      }
+      html += '<li class="page-item' + (page >= pages ? ' disabled' : '') + '"><a class="page-link" href="javascript:void(0)" data-p="' + (page + 1) + '">下一页</a></li>'
+      html += '<li class="page-item disabled"><span class="page-link">共 ' + total + ' 条</span></li>'
+      $('#mine-pager').html(html)
+    }
+    $(document).on('click', '#mine-pager a[data-p]', function () {
+      var p = Number($(this).data('p'))
+      if (p < 1) return
+      page = p
+      renderList()
+    })
+
+    $('#mine-keyword').on('input', window.HL.debounce(function () { page = 1; renderList() }, 300))
+    $(document).on('click', '#mine-tabs button', function () {
+      $('#mine-tabs button').removeClass('active')
+      $(this).addClass('active')
+      curStatus = $(this).data('status')
+      page = 1
+      renderList()
+    })
+    /**
+     * 打开详情：仅在"弹窗始终未能显示"时兜底跳转到 ?orderId= 详情页。
+     * 一旦弹窗成功显示过（哪怕随后被用户关闭），不再触发兜底，避免关闭后页面刷新并再次弹出。
+     */
+    function safeOpenDetail(id, focusEval) {
+      var modalEl = document.getElementById('detailModal')
+      var everShown = false
+      var watch = setInterval(function () {
+        if (modalEl && modalEl.classList.contains('show')) {
+          everShown = true
+          clearInterval(watch)
+        }
+      }, 100)
+      try {
+        openDetail(id, focusEval)
+      } catch (e) {
+        window.HL.toast('打开详情失败：' + (e && e.message ? e.message : e), 'danger')
+      }
+      setTimeout(function () {
+        clearInterval(watch)
+        if (modalEl && modalEl.classList.contains('show')) {
+          everShown = true
+        }
+        if (!everShown) {
+          window.location.href = window.HL.rel('owner/my-repairs.html') + '?orderId=' + id
+        }
+      }, 2500)
+    }
+    $(document).on('click', '[data-detail]', function () { safeOpenDetail(Number($(this).data('detail'))) })
+    $(document).on('click', '[data-eval]', function () { safeOpenDetail(Number($(this).data('eval')), true) })
+
+    // 编辑草稿 / 提交草稿 / 取消
+    $(document).on('click', '[data-edit-draft]', function () {
+      var id = Number($(this).data('edit-draft'))
+      window.HL.api.order.detail(id).then(function (o) { openRepair(o) })
+        .catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+    $(document).on('click', '[data-submit-draft]', function () {
+      var id = Number($(this).data('submit-draft'))
+      if (!window.confirm('确认提交该草稿报修单？提交后将进入后勤接单流程。')) return
+      window.HL.api.order.submitDraft({ id: id }).then(function () {
+        window.HL.toast('已提交报修', 'success'); renderList(); renderStats()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+    $(document).on('click', '[data-cancel]', function () {
+      var id = Number($(this).data('cancel'))
+      var reason = window.prompt('请输入取消报修的原因')
+      if (reason === null) return
+      if (!reason.trim()) { window.HL.toast('请填写取消原因', 'warning'); return }
+      window.HL.api.order.cancel({ id: id, reason: reason.trim() }).then(function () {
+        window.HL.toast('报修已取消', 'success'); renderList(); renderStats()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+
+    // ---------- 统计 ----------
+    function renderStats() {
+      window.HL.api.order.list({ page: 1, pageSize: 1000 }).then(function (res) {
+        var all = (res && res.list) || []
+        var s = {
+          total: all.filter(function (o) { return !o.draft }).length,
+          pending: all.filter(function (o) { return !o.draft && o.status === 0 }).length,
+          processing: all.filter(function (o) { return o.status === 1 }).length,
+          done: all.filter(function (o) { return o.status === 2 }).length,
+          draft: all.filter(function (o) { return o.draft }).length
+        }
+        $('#mine-stats').html(
+          C.statCard({ title: '累计报修', value: s.total, icon: 'bi-tools', color: 'stat-card--cyan', extra: '本人全部工单' }) +
+          C.statCard({ title: '待处理', value: s.pending, icon: 'bi-hourglass-split', color: 'stat-card--orange', extra: '等待管理员接单' }) +
+          C.statCard({ title: '处理中', value: s.processing, icon: 'bi-arrow-repeat', color: 'stat-card--purple', extra: '维修进行中' }) +
+          C.statCard({ title: '已完成', value: s.done, icon: 'bi-check2-circle', color: 'stat-card--green', extra: '可查看留档与评价' }) +
+          C.statCard({ title: '草稿', value: s.draft, icon: 'bi-journal-text', color: 'stat-card--slate', extra: '待提交' })
+        )
+      }).catch(function () {})
+    }
+
+    // ---------- 详情 ----------
+    function openDetail(id, focusEval) {
+      window.HL.api.order.detail(id).then(function (o) {
+        var statusMap = { 0: '待处理', 1: '处理中', 2: '已完成', 3: '已取消' }
+        $('#d-title').html('工单 ' + esc(o.orderNo) + ' · ' + statusMap[o.status])
+
+        var html = '<div class="row g-3 mb-3">' +
+          '<div class="col-md-4"><div class="text-secondary small">故障类型</div><b>' + esc(o.faultType) + '</b></div>' +
+          '<div class="col-md-4"><div class="text-secondary small">房号</div><b>' + esc(o.room) + '</b></div>' +
+          '<div class="col-md-4"><div class="text-secondary small">紧急程度</div>' + C.priorityTag(o.priority) + '</div>' +
+          '<div class="col-12"><div class="text-secondary small">故障描述</div><div>' + esc(o.description) + '</div></div>' +
+          (o.photos && o.photos.length ? '<div class="col-12"><div class="text-secondary small">故障照片</div><div class="d-flex flex-wrap gap-2">' + o.photos.map(function (p) { return C.photo(window.HL.fileUrl(p)) }).join('') + '</div></div>' : '') +
+          (o.attachments && o.attachments.length ? '<div class="col-12"><div class="text-secondary small">附件</div><div class="d-flex flex-wrap gap-2">' + o.attachments.map(function (a) {
+            return '<a class="btn btn-sm btn-outline-secondary" target="_blank" href="' + window.HL.fileUrl(a.url) + '"><i class="bi bi-paperclip me-1"></i>' + esc(a.fileName) + '</a>'
+          }).join('') + '</div></div>' : '') +
+          (o.status === 3 ? '<div class="col-12"><div class="alert alert-secondary mb-0">已取消：' + esc(o.cancelReason || '') + '（' + esc(o.cancelBy || '') + ' ' + esc(o.cancelAt || '') + '）</div></div>' : '') +
+          '</div>'
+
+        html += '<div class="fw-bold mb-2"><i class="bi bi-clock-history me-1 text-primary"></i>处理进度</div><div class="ps-2">'
+        html += (o.log || []).slice().reverse().map(function (l, i) {
+          return '<div class="d-flex gap-2 mb-2">' +
+            '<i class="bi bi-' + (i === 0 ? 'check-circle-fill text-success' : 'circle text-secondary') + ' mt-1"></i>' +
+            '<div><div class="fw-bold">' + esc(l.action) + ' <span class="text-secondary small fw-normal">· ' + esc(l.by) + '</span></div>' +
+            '<div class="small text-secondary">' + fmt.datetime(l.time) + (l.note ? ' · ' + esc(l.note) : '') + '</div></div></div>'
+        }).join('') + '</div>'
+
+        if (o.archive) {
+          html += '<div class="fw-bold mb-2 mt-3"><i class="bi bi-archive me-1 text-primary"></i>维修留档</div>' +
+            '<div class="alert alert-light border"><div class="text-secondary small">维修人员：<b>' + esc(o.archive.workerName) + '</b> · 维修时间：' + fmt.datetime(o.archive.repairTime) + '</div>' +
+            '<div class="mt-2">' + esc(o.archive.content) + '</div>' +
+            (o.archive.materials && o.archive.materials.length
+              ? '<div class="small text-secondary mt-2"><i class="bi bi-box-seam me-1"></i>使用物资：' + o.archive.materials.map(function (m) { return m.name + ' ×' + m.qty }).join('、') + '</div>' : '') +
+            (o.archive.photos && o.archive.photos.length
+              ? '<div class="mt-2"><div class="text-secondary small mb-1"><i class="bi bi-camera me-1"></i>完工现场照片（' + o.archive.photos.length + ' 张）</div>' + C.photoWall(o.archive.photos, window.HL.fileUrl) + '</div>'
+              : '<div class="small text-secondary mt-2"><i class="bi bi-camera me-1"></i>暂无完工照片</div>') +
+            '</div>'
+        }
+
+        if (o.status === 2 && !o.evaluation) {
+          html += '<div class="fw-bold mb-2"><i class="bi bi-star me-1 text-warning"></i>评价本次维修</div>' +
+            '<div id="eval-box">' + C.starInput('ev') + '</div>' +
+            '<textarea class="form-control mt-2" id="eval-content" rows="2" placeholder="说说维修服务如何（选填）"></textarea>' +
+            '<button class="btn btn-primary mt-3" id="btn-eval" data-id="' + o.id + '">提交评价</button>'
+        } else if (o.evaluation) {
+          html += '<div class="fw-bold mb-2"><i class="bi bi-star-fill me-1 text-warning"></i>我的评价</div>' +
+            '<div class="alert alert-light border">' + C.stars(o.evaluation.score) +
+            '<div class="mt-1">' + esc(o.evaluation.content || '（无文字评价）') + '</div>' +
+            '<div class="small text-secondary mt-1">' + fmt.datetime(o.evaluation.time) + '</div></div>'
+        }
+        // ---- v5 完工验收 / 申请返修 ----
+        if (o.status === 2) {
+          if (o.ownerAccepted === 2) {
+            html += '<div class="alert alert-warning mt-3 mb-0"><i class="bi bi-arrow-repeat me-1"></i><b>已申请返修</b>：' + esc(o.acceptNote || '') +
+              '<div class="small text-secondary mt-1">' + fmt.datetime(o.acceptedTime || '') + '</div></div>'
+          } else if (o.ownerAccepted === 1) {
+            html += '<div class="alert alert-success mt-3 mb-0"><i class="bi bi-patch-check-fill me-1"></i><b>已完成验收</b>' +
+              '<div class="small mt-1">' + fmt.datetime(o.acceptedTime || '') + (o.acceptNote ? ' · ' + esc(o.acceptNote) : '') + '</div></div>'
+          } else {
+            html += '<div class="alert alert-light border mt-3 mb-0"><div class="fw-bold mb-1"><i class="bi bi-clipboard-check me-1 text-primary"></i>完工验收</div>' +
+              '<div class="small text-secondary mb-2">请确认维修结果：验收通过，或申请返修（返修将生成关联的新工单）。</div>' +
+              '<button class="btn btn-sm btn-success me-2" id="btn-accept-order" data-id="' + o.id + '"><i class="bi bi-check2-circle me-1"></i>确认验收</button>' +
+              '<button class="btn btn-sm btn-outline-danger" id="btn-rework-order" data-id="' + o.id + '"><i class="bi bi-arrow-repeat me-1"></i>申请返修</button></div>'
+          }
+        }
+        $('#d-body').html(html)
+
+        $('#d-body').off('click', '#btn-accept-order').on('click', '#btn-accept-order', function () {
+          var id = Number($(this).data('id'))
+          if (!window.confirm('确认维修已完成并验收通过？')) return
+          window.HL.api.order.ownerAccept({ id: id, note: '业主确认验收通过' }).then(function (r) {
+            window.HL.toast(r.message || '已确认验收', 'success')
+            openDetail(id); renderList(); renderStats()
+          }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+        })
+        $('#d-body').off('click', '#btn-rework-order').on('click', '#btn-rework-order', function () {
+          var id = Number($(this).data('id'))
+          var note = window.prompt('请描述需要返修的问题（必填）')
+          if (note === null) return
+          if (!note.trim()) { window.HL.toast('请填写返修原因', 'warning'); return }
+          window.HL.api.order.ownerRework({ id: id, note: note.trim() }).then(function (r) {
+            window.HL.toast(r.message || '返修申请已提交', 'success', 5000)
+            openDetail(id); renderList(); renderStats()
+          }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+        })
+
+        $('#d-body').off('click', '.hl-star-input i').on('click', '.hl-star-input i', function () {
+          var v = Number($(this).data('v'))
+          $('#d-body .hl-star-input i').each(function () {
+            $(this).toggleClass('on', Number($(this).data('v')) <= v)
+          })
+          $('#d-body .hl-star-input').data('value', v)
+        })
+        $('#d-body').off('click', '#btn-eval').on('click', '#btn-eval', function () {
+          var score = $('#d-body .hl-star-input').data('value')
+          if (!score) { window.HL.toast('请先选择星级', 'warning'); return }
+          window.HL.api.evaluation.submit({
+            orderId: $(this).data('id'), ownerName: user.name, score: score,
+            content: $('#eval-content').val()
+          }).then(function () {
+            window.HL.toast('评价成功，谢谢您的反馈', 'success')
+            bootstrap.Modal.getInstance(document.getElementById('detailModal')).hide()
+            renderList(); renderStats()
+          }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+        })
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('detailModal')).show()
+        void focusEval
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    }
+
+    // 消息通知跳转：?orderId=xx 自动打开工单详情
+    var __autoOrderId = new URLSearchParams(location.search).get('orderId')
+    if (__autoOrderId) {
+      setTimeout(function () {
+        openDetail(Number(__autoOrderId))
+        // 打开后清掉 URL 参数，避免用户关闭弹窗后刷新又自动弹出
+        if (window.history && history.replaceState) {
+          history.replaceState({}, '', location.pathname)
+        }
+      }, 600)
+    }
+
+    // 首次渲染由 auth.profile() 回调统一触发
+  })
+  </script>
+</body>
+</html>

@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>门岗工作台 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+  <style>
+    .wb-hero { position: relative; overflow: hidden; border-radius: 18px; padding: 22px 24px; color: #fff; background: linear-gradient(120deg, #0b3b4a 0%, #0e7490 52%, #15957f 100%); box-shadow: 0 14px 34px rgba(14,116,144,.22); margin-bottom: 16px; }
+    .wb-hero::before { content: ""; position: absolute; width: 260px; height: 260px; border-radius: 50%; background: rgba(255,255,255,.08); top: -120px; right: -60px; }
+    .wb-hero::after { content: ""; position: absolute; width: 180px; height: 180px; border-radius: 50%; border: 26px solid rgba(255,255,255,.06); bottom: -100px; left: 28%; }
+    .wb-hero > * { position: relative; z-index: 1; }
+    .wb-eyebrow { font-size: 12px; letter-spacing: .08em; color: rgba(255,255,255,.78); margin-bottom: 4px; }
+    .wb-hero .text-white-75 { color: rgba(255,255,255,.8) !important; }
+    .wb-clock { font-size: 32px; font-weight: 800; line-height: 1.05; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+    .wb-shift-chip { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px; border-radius: 999px; padding: 4px 12px; font-size: 13px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22); }
+    .wb-shift-chip.mine { background: rgba(255,255,255,.27); border-color: rgba(255,255,255,.48); font-weight: 600; }
+    .wb-roster { border-top: 1px solid rgba(255,255,255,.18); }
+    .wb-step { width: 25px; height: 25px; border-radius: 8px; background: #e0f2fe; color: #0369a1; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex: 0 0 auto; }
+    .wb-panel { display: flex; flex-direction: column; }
+    .wb-panel .hl-card-title { gap: 7px; }
+    .wb-panel .form-label { font-size: 12px; color: #475569; font-weight: 600; margin-bottom: 4px; }
+    .wb-panel .form-control-sm, .wb-panel .form-select-sm { font-size: 13px; }
+    .wb-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 16px 0 8px; padding-top: 12px; border-top: 1px dashed #dbe3ec; font-size: 13px; font-weight: 700; color: #334155; }
+    .wb-list-head .wb-list-sub { font-weight: 400; font-size: 12px; color: #64748b; }
+    .wb-scroll { max-height: 330px; overflow-y: auto; padding-right: 2px; }
+    .wb-scroll::-webkit-scrollbar { width: 6px; }
+    .wb-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    .wb-min0 { min-width: 0; }
+    .wb-mini-meta { font-size: 12px; color: #64748b; line-height: 1.55; }
+    .wb-visitor-item { border: 1px solid #e2e8f0; border-radius: 11px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
+    .wb-visitor-item:last-child { margin-bottom: 0; }
+    .wb-access-item { border-bottom: 1px solid #eef2f6; padding: 9px 2px; }
+    .wb-access-item:last-child { border-bottom: 0; }
+    .wb-patrol-item { border: 1px solid #e2e8f0; border-left: 4px solid #10b981; border-radius: 9px; padding: 9px 11px; margin-bottom: 8px; background: #fff; }
+    .wb-patrol-item:last-child { margin-bottom: 0; }
+    .wb-patrol-item.abnormal { border-left-color: #dc2626; background: #fef2f2; border-color: #fecaca; }
+    .wb-event-item { border: 1px solid #e2e8f0; border-left: 4px solid #f59e0b; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
+    .wb-event-item:last-child { margin-bottom: 0; }
+    .wb-event-item.urgent { border-left-color: #dc2626; background: #fff7f7; border-color: #fecaca; }
+    .wb-event-item.processing { border-left-color: #2563eb; }
+    .wb-result { display: none; margin: 12px 0 2px; border-radius: 12px; padding: 12px 14px; font-size: 13px; }
+    .wb-result.show { display: block; }
+    .wb-result.allowed { background: #ecfdf5; border: 1px solid #a7f3d0; }
+    .wb-result.denied { background: #fef2f2; border: 1px solid #fecaca; }
+    .wb-result-icon { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 50%; flex: 0 0 auto; font-size: 19px; }
+    .wb-result.allowed .wb-result-icon { background: #d1fae5; color: #059669; }
+    .wb-result.denied .wb-result-icon { background: #fee2e2; color: #dc2626; }
+    .wb-rule-note { font-size: 12px; color: #64748b; line-height: 1.5; margin-top: 8px; }
+    .wb-panel .hl-empty { padding: 26px 0; }
+    .wb-panel .hl-empty i.bi { font-size: 34px !important; }
+    .wb-plate { letter-spacing: .4px; }
+    @media (max-width: 767.98px) {
+      .wb-hero { padding: 18px; }
+      .wb-clock { font-size: 26px; }
+      .wb-scroll { max-height: 380px; }
+    }
+  </style>
+</head>
+<body data-roles="security,logistics,sysadmin" data-title="门岗工作台">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 今日值班信息卡 -->
+        <section class="wb-hero" aria-label="今日值班信息">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div class="wb-min0">
+              <div class="wb-eyebrow"><i class="bi bi-door-open me-1"></i>门岗工作台 · 今日值班信息</div>
+              <h4 class="fw-bold mb-1" id="wb-greeting">您好，值班员</h4>
+              <div class="small text-white-75" id="wb-date-line"><span class="spinner-border spinner-border-sm me-1"></span>正在获取今日值班信息…</div>
+              <div class="d-flex flex-wrap gap-2 mt-3" id="wb-my-shifts"><span class="wb-shift-chip"><span class="spinner-border spinner-border-sm"></span>读取本人班次…</span></div>
+            </div>
+            <div class="text-lg-end">
+              <div class="wb-clock" id="wb-clock">--:--:--</div>
+              <div class="small text-white-75" id="wb-weekday">--</div>
+              <button type="button" class="btn btn-sm btn-outline-light mt-2" id="wb-refresh"><i class="bi bi-arrow-clockwise me-1"></i>刷新数据</button>
+            </div>
+          </div>
+          <div class="wb-roster mt-3 pt-3">
+            <div class="small text-white-75 mb-2"><i class="bi bi-people me-1"></i>今日值班安排</div>
+            <div class="d-flex flex-wrap gap-2" id="wb-today-shifts"><span class="small text-white-75">加载中…</span></div>
+          </div>
+        </section>
+
+        <!-- 快捷统计 -->
+        <div class="row g-3 mb-2" id="wb-stats"></div>
+
+        <div class="row g-3">
+          <!-- ① 访客登记 -->
+          <div class="col-12 col-xl-6">
+            <div class="hl-card wb-panel h-100" id="panel-visitor">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="hl-card-title mb-0"><span class="wb-step">1</span><i class="bi bi-person-vcard text-primary"></i>访客登记</div>
+                <span class="badge rounded-pill bg-primary" id="wb-visitor-count">在访 0</span>
+              </div>
+              <div class="row g-2">
+                <div class="col-6 col-md-4">
+                  <label class="form-label" for="wb-vis-name">访客姓名 <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control form-control-sm" id="wb-vis-name" maxlength="50" placeholder="姓名">
+                </div>
+                <div class="col-6 col-md-4">
+                  <label class="form-label" for="wb-vis-phone">联系电话 <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control form-control-sm" id="wb-vis-phone" maxlength="20" placeholder="手机号">
+                </div>
+                <div class="col-12 col-md-4">
+                  <label class="form-label" for="wb-vis-plate">车牌号</label>
+                  <input type="text" class="form-control form-control-sm wb-plate" id="wb-vis-plate" maxlength="20" placeholder="无车可留空">
+                </div>
+                <div class="col-6 col-md-4">
+                  <label class="form-label" for="wb-vis-reason">来访事由 <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control form-control-sm" id="wb-vis-reason" maxlength="100" placeholder="探访 / 家政 / 维修">
+                </div>
+                <div class="col-6 col-md-4">
+                  <label class="form-label" for="wb-vis-owner">受访业主 <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control form-control-sm" id="wb-vis-owner" maxlength="50" placeholder="业主姓名">
+                </div>
+                <div class="col-12 col-md-4">
+                  <label class="form-label" for="wb-vis-room">受访房号 <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control form-control-sm" id="wb-vis-room" maxlength="60" placeholder="如：2栋3单元1202">
+                </div>
+                <div class="col-12">
+                  <label class="form-label" for="wb-vis-remark">备注</label>
+                  <input type="text" class="form-control form-control-sm" id="wb-vis-remark" maxlength="200" placeholder="如：携带工具箱，由业主确认后放行">
+                </div>
+                <div class="col-12 d-grid">
+                  <button type="button" class="btn btn-primary btn-sm" id="wb-vis-save"><i class="bi bi-person-plus me-1"></i>登记访客</button>
+                </div>
+              </div>
+
+              <div class="wb-list-head">
+                <span><i class="bi bi-person-lines-fill me-1 text-primary"></i>当前在访访客</span>
+                <span class="wb-list-sub">可直接办理离开 / 婉拒</span>
+              </div>
+              <div id="wb-visitors" class="wb-scroll">
+                <div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-1"></span>加载在访访客…</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ② 车辆放行 -->
+          <div class="col-12 col-xl-6">
+            <div class="hl-card wb-panel h-100" id="panel-vehicle">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="hl-card-title mb-0"><span class="wb-step">2</span><i class="bi bi-car-front text-primary"></i>车辆放行</div>
+                <span class="badge rounded-pill bg-info text-dark"><i class="bi bi-shield-check me-1"></i>规则自动判定</span>
+              </div>
+              <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-5">
+                  <label class="form-label" for="wb-rel-plate">车牌号 <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control form-control-sm wb-plate" id="wb-rel-plate" list="wb-plate-options" maxlength="20" autocomplete="off" placeholder="如：赣G·0154M">
+                  <datalist id="wb-plate-options"></datalist>
+                </div>
+                <div class="col-6 col-md-3">
+                  <label class="form-label" for="wb-rel-dir">方向</label>
+                  <select class="form-select form-select-sm" id="wb-rel-dir"><option value="IN">入场</option><option value="OUT">出场</option></select>
+                </div>
+                <div class="col-6 col-md-2">
+                  <label class="form-label" for="wb-rel-gate">通道</label>
+                  <select class="form-select form-select-sm" id="wb-rel-gate"><option value="南门">南门</option><option value="北门">北门</option></select>
+                </div>
+                <div class="col-12 col-md-2 d-grid">
+                  <button type="button" class="btn btn-primary btn-sm" id="wb-release"><i class="bi bi-check2-circle me-1"></i>放行</button>
+                </div>
+              </div>
+              <div class="wb-rule-note">
+                <i class="bi bi-info-circle me-1"></i>未登记车辆按访客临时放行 · 黑名单禁止自动放行 · 过期月租 / 临停 10 元/次 · 有效月租及访客免费
+              </div>
+              <div id="wb-release-result" class="wb-result" role="status" aria-live="polite"></div>
+
+              <div class="wb-list-head">
+                <span><i class="bi bi-clock-history me-1 text-primary"></i>今日最近出入</span>
+                <span class="wb-list-sub" id="wb-access-count">今日共 0 条</span>
+              </div>
+              <div id="wb-access" class="wb-scroll">
+                <div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-1"></span>加载今日出入记录…</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ③ 巡逻打卡 -->
+          <div class="col-12 col-xl-6">
+            <div class="hl-card wb-panel h-100" id="panel-patrol">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="hl-card-title mb-0"><span class="wb-step">3</span><i class="bi bi-shield-check text-primary"></i>巡逻打卡</div>
+                <span class="badge rounded-pill bg-success" id="wb-patrol-badge">今日 0 次</span>
+              </div>
+              <div id="wb-patrol-assign" class="mb-2"><div class="small text-secondary"><span class="spinner-border spinner-border-sm me-1"></span>加载今日巡逻安排…</div></div>
+              <div class="row g-2">
+                <div class="col-12 col-md-7">
+                  <label class="form-label" for="wb-pat-point">巡逻点位 <span class="text-danger">*</span></label>
+                  <select class="form-select form-select-sm" id="wb-pat-point"><option value="">加载巡逻点中…</option></select>
+                  <div class="small text-secondary mt-1" id="wb-pat-scope"></div>
+                </div>
+                <div class="col-6 col-md-5">
+                  <label class="form-label" for="wb-pat-status">巡逻结果</label>
+                  <select class="form-select form-select-sm" id="wb-pat-status"><option value="正常">正常</option><option value="异常">异常</option></select>
+                </div>
+                <div class="col-12">
+                  <label class="form-label" for="wb-pat-remark">备注 <span class="small fw-normal text-secondary">（异常时请说明现场情况）</span></label>
+                  <input type="text" class="form-control form-control-sm" id="wb-pat-remark" maxlength="200" placeholder="如：消防通道被车辆占用，已联系车主挪车">
+                </div>
+                <div class="col-12 d-grid">
+                  <button type="button" class="btn btn-primary btn-sm" id="wb-pat-save"><i class="bi bi-geo-alt me-1"></i>提交巡逻打卡</button>
+                </div>
+              </div>
+
+              <div class="wb-list-head">
+                <span><i class="bi bi-ui-checks me-1 text-primary"></i>今日打卡记录</span>
+                <span class="wb-list-sub">异常记录标红提示</span>
+              </div>
+              <div id="wb-patrol-list" class="wb-scroll">
+                <div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-1"></span>加载今日巡逻记录…</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ④ 事件上报 -->
+          <div class="col-12 col-xl-6">
+            <div class="hl-card wb-panel h-100" id="panel-event">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="hl-card-title mb-0"><span class="wb-step">4</span><i class="bi bi-megaphone text-primary"></i>事件上报</div>
+                <span class="badge rounded-pill bg-warning text-dark" id="wb-event-badge">未结 0 件</span>
+              </div>
+              <div class="row g-2">
+                <div class="col-12">
+                  <label class="form-label" for="wb-ev-title">事件标题 <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control form-control-sm" id="wb-ev-title" maxlength="100" placeholder="简要概括事件，如：北门道闸杆被撞弯">
+                </div>
+                <div class="col-6 col-md-4">
+                  <label class="form-label" for="wb-ev-type">事件类型</label>
+                  <select class="form-select form-select-sm" id="wb-ev-type">
+                    <option value="纠纷">纠纷</option><option value="可疑人员">可疑人员</option><option value="车辆">车辆</option>
+                    <option value="设施">设施</option><option value="火情">火情</option><option value="其他">其他</option>
+                  </select>
+                </div>
+                <div class="col-6 col-md-4">
+                  <label class="form-label" for="wb-ev-level">事件等级</label>
+                  <select class="form-select form-select-sm" id="wb-ev-level"><option value="一般">一般</option><option value="紧急">紧急</option></select>
+                </div>
+                <div class="col-12 col-md-4">
+                  <label class="form-label" for="wb-ev-location">事发位置 <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control form-control-sm" id="wb-ev-location" maxlength="120" placeholder="如：地下车库A区">
+                </div>
+                <div class="col-12">
+                  <label class="form-label" for="wb-ev-desc">事件描述 <span class="text-danger">*</span></label>
+                  <textarea class="form-control form-control-sm" id="wb-ev-desc" rows="2" maxlength="500" placeholder="现场情况、已采取措施及需要支援事项"></textarea>
+                </div>
+                <div class="col-12 d-grid">
+                  <button type="button" class="btn btn-primary btn-sm" id="wb-ev-save"><i class="bi bi-send me-1"></i>提交事件</button>
+                </div>
+              </div>
+
+              <div class="wb-list-head">
+                <span><i class="bi bi-exclamation-octagon me-1 text-primary"></i>未结事件 <span class="fw-normal text-secondary">（待处理 / 处理中）</span></span>
+                <span class="wb-list-sub">紧急事件优先展示</span>
+              </div>
+              <div id="wb-events" class="wb-scroll">
+                <div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-1"></span>加载未结事件…</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 事件处理完成 Modal -->
+  <div class="modal fade" id="wbHandleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-check2-circle me-1 text-primary"></i>处理完成</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="wb-handle-id">
+          <div id="wb-handle-info" class="alert alert-light border small mb-3"></div>
+          <label class="form-label" for="wb-handle-result">处置结果 <span class="text-danger">*</span></label>
+          <textarea class="form-control" id="wb-handle-result" rows="3" maxlength="300" placeholder="请填写处置结果，如：已联系车主挪车，现场恢复畅通"></textarea>
+          <div class="form-text">提交后事件状态将更新为“已处置”，并记录当前登录人为处置人。</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="wb-handle-save">确认处置完成</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    'use strict'
+    var C = window.HL.C, esc = window.HL.escapeHtml, fmt = window.HL.fmt, D = window.HL.DICT
+    var toast = window.HL.toast
+    var S = window.HL.api.security
+    var V = window.HL.api.vehicle
+    var state = { board: null }
+
+    function pad(n) { return String(n).padStart(2, '0') }
+    function dstr(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) }
+    function todayStr() { return dstr(new Date()) }
+    function parseYmd(s) {
+      var p = String(s || '').split('-')
+      return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]))
+    }
+    function weekdayCn(d) { return '星期' + ['日', '一', '二', '三', '四', '五', '六'][d.getDay()] }
+    function formatCnDate(s) {
+      var d = parseYmd(s)
+      if (isNaN(d.getTime())) return s || ''
+      return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 · ' + weekdayCn(d)
+    }
+    function findById(list, id) {
+      list = list || []
+      for (var i = 0; i < list.length; i++) { if (Number(list[i].id) === Number(id)) return list[i] }
+      return null
+    }
+    function modalEl(id) { return document.getElementById(id) }
+    function showModal(id) { bootstrap.Modal.getOrCreateInstance(modalEl(id)).show() }
+    function hideModal(id) {
+      var el = modalEl(id)
+      if (!el) return
+      var m = bootstrap.Modal.getInstance(el)
+      if (m) m.hide()
+    }
+    function loadingHtml(text) {
+      return '<div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-1"></span>' + esc(text || '加载中…') + '</div>'
+    }
+    function loadFailHtml(text) {
+      return '<div class="alert alert-light border text-center text-danger small mb-0 py-3"><i class="bi bi-cloud-slash me-1"></i>' + esc(text || '加载失败，请点击刷新数据重试') + '</div>'
+    }
+    function withBusy($btn, task, loadingText) {
+      if ($btn.data('busy')) return Promise.resolve()
+      var oldHtml = $btn.html()
+      $btn.data('busy', true).prop('disabled', true)
+        .html('<span class="spinner-border spinner-border-sm me-1"></span>' + esc(loadingText || '处理中…'))
+      return Promise.resolve().then(task).catch(function (err) {
+        toast((err && err.message) || '操作失败，请稍后重试', 'danger')
+      }).then(function () {
+        $btn.data('busy', false).prop('disabled', false)
+        if ($btn.closest('body').length) $btn.html(oldHtml)
+      })
+    }
+    function failList(err, $target, label) {
+      var msg = (err && err.message) || (label + '加载失败')
+      toast(msg, 'danger')
+      if ($target && $target.length) $target.html(loadFailHtml(label + '加载失败，请点击刷新数据重试'))
+    }
+
+    // ==================== 时钟 ====================
+    function tickClock() {
+      var now = new Date()
+      $('#wb-clock').text(pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()))
+      $('#wb-weekday').text(dstr(now) + ' · ' + weekdayCn(now))
+    }
+    tickClock()
+    setInterval(tickClock, 1000)
+
+    // ==================== 工作台聚合 ====================
+    function renderBoard(d) {
+      d = d || {}
+      state.board = d
+      var user = window.HL.currentUser() || {}
+      var userName = d.userName || user.name || '值班员'
+      var roleLabel = (D.role[user.role] || {}).label || '门岗值班'
+      $('#wb-greeting').text('您好，' + userName + ' · ' + roleLabel)
+      $('#wb-date-line').html('<i class="bi bi-calendar3 me-1"></i>' + esc(formatCnDate(d.today || todayStr())) +
+        ' · 请核实访客与车辆信息，确认无误后再放行')
+
+      var myShifts = d.myShifts || []
+      if (myShifts.length) {
+        $('#wb-my-shifts').html(myShifts.map(function (s) {
+          var sf = D.shifts[s.shift] || { label: s.shift, time: '' }
+          return '<span class="wb-shift-chip mine"><i class="bi bi-clock-history"></i><span>本人今日班次：' + esc(sf.label) + ' ' + esc(sf.time) +
+            ' · ' + esc(s.post || '门岗') + '</span></span>'
+        }).join(''))
+      } else {
+        $('#wb-my-shifts').html('<span class="wb-shift-chip"><i class="bi bi-calendar-x"></i><span>今日暂无本人排班</span></span>')
+      }
+
+      var allShifts = d.todayShifts || []
+      var myIds = {}
+      myShifts.forEach(function (s) { myIds[s.id] = true })
+      if (allShifts.length) {
+        $('#wb-today-shifts').html(allShifts.map(function (s) {
+          var sf = D.shifts[s.shift] || { label: s.shift, time: '' }
+          return '<span class="wb-shift-chip' + (myIds[s.id] ? ' mine' : '') + '">' +
+            '<i class="bi bi-person-badge"></i><span>' + esc(sf.label) + ' · <b>' + esc(s.staffName) + '</b> · ' + esc(s.post || '门岗') + '</span></span>'
+        }).join(''))
+      } else {
+        $('#wb-today-shifts').html('<span class="small text-white-75">今日暂无排班安排</span>')
+      }
+
+      $('#wb-stats').html(
+        '<div class="col-6 col-xl-3">' + C.statCard({ title: '在访访客', value: Number(d.visitorsInCount || 0), icon: 'bi-people', color: 'stat-card--purple', extra: '今日登记 ' + Number(d.visitorsToday || 0) + ' 人次' }) + '</div>' +
+        '<div class="col-6 col-xl-3">' + C.statCard({ title: '待处理事件', value: Number(d.eventsPending || 0), icon: 'bi-exclamation-octagon', color: 'stat-card--red', extra: '处理中 ' + Number(d.eventsInProgress || 0) + ' 件' }) + '</div>' +
+        '<div class="col-6 col-xl-3">' + C.statCard({ title: '今日巡逻', value: Number(d.patrolsToday || 0), icon: 'bi-shield-check', color: 'stat-card--cyan', extra: '异常 ' + Number(d.patrolAbnormal || 0) + ' 次' }) + '</div>' +
+        '<div class="col-6 col-xl-3">' + C.statCard({ title: '今日车辆进出', value: Number(d.vehicleAccessToday || 0), icon: 'bi-car-front', color: 'stat-card--green', extra: '入场 ' + Number(d.vehicleAccessInToday || 0) + ' · 出场 ' + Number(d.vehicleAccessOutToday || 0) }) + '</div>'
+      )
+
+      renderPatrolAssignments(d)
+      renderPointOptions(d.points || [])
+      renderVisitors(d.visitorsIn || [])
+      renderEvents(d)
+      updateHeaderBadges(d)
+    }
+
+    function updateHeaderBadges(d) {
+      var pending = Number(d.eventsPending || 0), progress = Number(d.eventsInProgress || 0)
+      $('#wb-event-badge').text('未结 ' + (pending + progress) + ' 件').toggleClass('bg-warning text-dark', pending + progress > 0)
+        .toggleClass('bg-secondary', pending + progress === 0)
+      $('#wb-patrol-badge').text('今日 ' + Number(d.patrolsToday || 0) + ' 次' + (Number(d.patrolAbnormal || 0) ? ' · 异常 ' + Number(d.patrolAbnormal) + ' 次' : ''))
+      $('#wb-access-count').text('今日共 ' + Number(d.vehicleAccessToday || 0) + ' 条')
+    }
+
+    function loadBoard() {
+      return S.board().then(function (d) {
+        renderBoard(d)
+        return d
+      }).catch(function (err) {
+        toast((err && err.message) || '工作台数据加载失败', 'danger')
+        $('#wb-date-line').text('工作台数据加载失败，请点击右上角“刷新数据”重试')
+        $('#wb-my-shifts').html('<span class="wb-shift-chip"><i class="bi bi-wifi-off"></i><span>班次加载失败</span></span>')
+        $('#wb-today-shifts').html('<span class="small text-white-75">排班加载失败</span>')
+        if (!$('#wb-visitors').data('loaded')) $('#wb-visitors').html(loadFailHtml('在访访客加载失败，请刷新重试'))
+        if (!$('#wb-events').data('loaded')) $('#wb-events').html(loadFailHtml('未结事件加载失败，请刷新重试'))
+        return null
+      })
+    }
+
+    // ==================== 访客 ====================
+    function renderVisitors(list) {
+      list = list || []
+      $('#wb-visitor-count').text('在访 ' + list.length)
+      $('#wb-visitors').data('loaded', true)
+      if (!list.length) {
+        $('#wb-visitors').html(C.empty('当前没有在访访客', '在上方登记后，访客会出现在这里'))
+        return
+      }
+      $('#wb-visitors').html(list.map(function (v) {
+        return '<div class="wb-visitor-item">' +
+          '<div class="wb-min0">' +
+            '<div class="d-flex flex-wrap align-items-center gap-2">' +
+              '<span class="fw-bold">' + esc(v.visitorName) + '</span>' +
+              '<span class="badge bg-light text-dark border">' + esc(v.reason || '来访') + '</span>' +
+              (v.plateNo ? '<span class="small text-secondary"><i class="bi bi-car-front me-1"></i>' + esc(v.plateNo) + '</span>' : '') +
+            '</div>' +
+            '<div class="wb-mini-meta mt-1"><i class="bi bi-telephone me-1"></i>' + esc(v.phone || '-') +
+              ' · 访问 <b>' + esc(v.ownerName || '-') + '</b>（' + esc(v.ownerRoom || '-') + '）</div>' +
+            '<div class="wb-mini-meta"><i class="bi bi-clock me-1"></i>' + esc(fmt.datetime(v.visitTime)) +
+              ' · 登记人 ' + esc(v.handler || '-') + '</div>' +
+            (v.remark ? '<div class="small text-secondary mt-1">备注：' + esc(v.remark) + '</div>' : '') +
+          '</div>' +
+          '<div class="d-flex gap-2 mt-2">' +
+            '<button type="button" class="btn btn-sm btn-outline-success flex-fill" data-wb-vis-leave="' + v.id + '"><i class="bi bi-box-arrow-right me-1"></i>已离开</button>' +
+            '<button type="button" class="btn btn-sm btn-outline-danger flex-fill" data-wb-vis-refuse="' + v.id + '"><i class="bi bi-slash-circle me-1"></i>已婉拒</button>' +
+          '</div>' +
+          '</div>'
+      }).join(''))
+    }
+
+    function resetVisitorForm() {
+      $('#wb-vis-name, #wb-vis-phone, #wb-vis-plate, #wb-vis-reason, #wb-vis-owner, #wb-vis-room, #wb-vis-remark').val('')
+    }
+    $('#wb-vis-save').on('click', function () {
+      var payload = {
+        visitorName: $('#wb-vis-name').val().trim(), phone: $('#wb-vis-phone').val().trim(),
+        plateNo: $('#wb-vis-plate').val().trim(), reason: $('#wb-vis-reason').val().trim(),
+        ownerName: $('#wb-vis-owner').val().trim(), ownerRoom: $('#wb-vis-room').val().trim(),
+        remark: $('#wb-vis-remark').val().trim()
+      }
+      if (!payload.visitorName || !payload.phone || !payload.reason || !payload.ownerName || !payload.ownerRoom) {
+        toast('请完整填写访客姓名、电话、事由、受访业主和房号', 'warning')
+        return
+      }
+      withBusy($(this), function () {
+        return S.visitor.save(payload).then(function () {
+          toast('访客登记成功，已加入在访列表', 'success')
+          resetVisitorForm()
+          loadBoard()
+        })
+      }, '登记中…')
+    })
+    $(document).on('click', '[data-wb-vis-leave]', function () {
+      var id = Number($(this).data('wb-vis-leave'))
+      var v = findById(state.board ? state.board.visitorsIn : [], id)
+      if (!confirm('确认为访客「' + (v ? v.visitorName : '') + '」办理离开？')) return
+      withBusy($(this), function () {
+        return S.visitor.leave({ id: id }).then(function () {
+          toast('已办理离开', 'success')
+          loadBoard()
+        })
+      })
+    })
+    $(document).on('click', '[data-wb-vis-refuse]', function () {
+      var id = Number($(this).data('wb-vis-refuse'))
+      var v = findById(state.board ? state.board.visitorsIn : [], id)
+      if (!confirm('确认婉拒访客「' + (v ? v.visitorName : '') + '」的来访？')) return
+      withBusy($(this), function () {
+        return S.visitor.refuse({ id: id }).then(function () {
+          toast('已办理婉拒', 'success')
+          loadBoard()
+        })
+      })
+    })
+
+    // ==================== 车辆放行 ====================
+    function loadGateOptions() {
+      return V.gateOptions().then(function (list) {
+        list = list || []
+        $('#wb-plate-options').html(list.map(function (v) {
+          return '<option value="' + esc(v.plateNo) + '">' + esc((v.ownerName || '未登记业主') + ' · ' + (v.type || '') + ' · ' + (v.status || '')) + '</option>'
+        }).join(''))
+      }).catch(function (err) {
+        toast((err && err.message) || '车牌提示加载失败', 'danger')
+      })
+    }
+
+    function renderReleaseResult(res, plate, direction, gate) {
+      res = res || {}
+      var allowed = !!res.allowed
+      var dirLabel = direction === 'OUT' ? '出场' : '入场'
+      var fee = Number(res.fee || 0)
+      var $box = $('#wb-release-result')
+      $box.removeClass('allowed denied').addClass('show ' + (allowed ? 'allowed' : 'denied'))
+      $box.html(
+        '<div class="d-flex align-items-start gap-2">' +
+          '<div class="wb-result-icon"><i class="bi ' + (allowed ? 'bi-check-circle-fill' : 'bi-x-octagon-fill') + '"></i></div>' +
+          '<div class="wb-min0">' +
+            '<div class="fw-bold">' + (allowed ? '允许放行' : '禁止自动放行') +
+              ' <span class="small fw-normal text-secondary">' + esc(plate || '') + ' · ' + esc(dirLabel) + ' · ' + esc(gate || '') + '</span></div>' +
+            '<div class="mt-1">' + esc(res.message || '') + '</div>' +
+            '<div class="d-flex flex-wrap align-items-center gap-2 mt-2">' +
+              '<span class="badge bg-light text-dark border">放行方式：' + esc(res.way || '-') + '</span>' +
+              '<span class="badge ' + (fee > 0 ? 'bg-danger' : 'bg-light text-dark border') + '">费用：¥' + fee.toFixed(2) + '</span>' +
+              '<span class="small text-secondary">' + (res.logId ? '已写入出入流水 #' + esc(String(res.logId)) : '未写入出入流水，请人工核实') + '</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      )
+    }
+
+    $('#wb-release').on('click', function () {
+      var plate = $('#wb-rel-plate').val().trim()
+      var direction = $('#wb-rel-dir').val()
+      var gate = $('#wb-rel-gate').val()
+      if (!plate) { toast('请输入车牌号', 'warning'); $('#wb-rel-plate').trigger('focus'); return }
+      withBusy($(this), function () {
+        return V.release({ plateNo: plate, direction: direction, gate: gate }).then(function (res) {
+          renderReleaseResult(res, plate, direction, gate)
+          if (res && res.allowed) {
+            toast('已放行：' + (res.way || '') + (Number(res.fee || 0) > 0 ? '，收费 ¥' + Number(res.fee).toFixed(2) : ''), 'success', 3200)
+          } else {
+            toast((res && res.message) || '禁止自动放行，请人工核实', 'danger', 4500)
+          }
+          loadBoard(); loadRecentAccess()
+        })
+      }, '判定中…')
+    })
+
+    function dirBadge(direction) {
+      if (direction === 'IN') return '<span class="badge bg-success"><i class="bi bi-box-arrow-in-right me-1"></i>入场</span>'
+      if (direction === 'OUT') return '<span class="badge bg-warning text-dark"><i class="bi bi-box-arrow-right me-1"></i>出场</span>'
+      return '<span class="badge bg-secondary">' + esc(direction || '-') + '</span>'
+    }
+    function wayBadge(way) {
+      var map = { 月租自动: 'bg-primary', 临停: 'bg-warning text-dark', 访客登记: 'bg-info text-dark', 人工放行: 'bg-secondary' }
+      return '<span class="badge ' + (map[way] || 'bg-secondary') + '">' + esc(way || '-') + '</span>'
+    }
+    function renderRecentAccess(list) {
+      list = list || []
+      $('#wb-access-count').text('今日共 ' + Number(state.board && state.board.vehicleAccessToday !== undefined ? state.board.vehicleAccessToday : list.length) + ' 条')
+      if (!list.length) {
+        $('#wb-access').html(C.empty('今日暂无车辆出入', '完成车辆放行后将在此展示'))
+        return
+      }
+      $('#wb-access').html(list.map(function (a) {
+        var fee = Number(a.fee || 0)
+        return '<div class="wb-access-item">' +
+          '<div class="d-flex justify-content-between align-items-start gap-2">' +
+            '<div class="wb-min0">' +
+              '<div class="d-flex flex-wrap align-items-center gap-2"><span class="fw-bold wb-plate">' + esc(a.plateNo) + '</span>' + dirBadge(a.direction) + wayBadge(a.way) + '</div>' +
+              '<div class="wb-mini-meta mt-1"><i class="bi bi-clock me-1"></i>' + esc(fmt.datetime(a.accessTime)) +
+                ' · ' + esc(a.gate || '-') + ' · 操作人 ' + esc(a.operator || '-') + '</div>' +
+            '</div>' +
+            '<div class="text-end flex-shrink-0"><div class="fw-bold ' + (fee > 0 ? 'text-danger' : 'text-secondary') + '">¥' + fee.toFixed(2) + '</div></div>' +
+          '</div></div>'
+      }).join(''))
+    }
+    function loadRecentAccess() {
+      return V.access.list({ date: todayStr(), limit: 10 }).then(function (list) {
+        renderRecentAccess(list || [])
+      }).catch(function (err) {
+        failList(err, $('#wb-access'), '今日出入记录')
+      })
+    }
+
+    // ==================== 巡逻打卡 ====================
+    function myPatrolAreas() {
+      var mine = (state.board && state.board.myPatrolShifts) || []
+      if (!mine.length) return null
+      var areas = {}, all = false
+      mine.forEach(function (s) {
+        if (s.area === '全区') all = true
+        else if (s.area) areas[s.area] = true
+      })
+      if (all) return null
+      var list = Object.keys(areas)
+      return list.length ? list : null
+    }
+
+    // v8：今日巡逻排班 + 本人巡逻任务
+    function renderPatrolAssignments(d) {
+      var all = d.todayPatrolShifts || []
+      var mine = d.myPatrolShifts || []
+      var myIds = {}
+      mine.forEach(function (s) { myIds[s.id] = true })
+      if (!all.length) {
+        $('#wb-patrol-assign').html('<div class="wb-patrol-empty small text-secondary"><i class="bi bi-info-circle me-1"></i>今日暂无巡逻排班，可正常巡逻打卡</div>')
+        return
+      }
+      var mineHtml = mine.length
+        ? '<div class="wb-patrol-mine mb-2"><span class="fw-bold"><i class="bi bi-person-check-fill me-1"></i>我的巡逻任务</span>' +
+          mine.map(function (s) {
+            var sf = D.shifts[s.shift] || { label: s.shift, time: '' }
+            return '<span class="wb-patrol-chip mine"><b>' + esc(sf.label) + '</b> · ' + esc(s.area || '') + '</span>'
+          }).join('') + '</div>'
+        : '<div class="wb-patrol-mine none mb-2"><i class="bi bi-info-circle me-1"></i>今日没有分配给我的巡逻任务，可按需协助巡逻</div>'
+      var rows = ['MORNING', 'EVENING', 'NIGHT'].map(function (sk) {
+        var sf = D.shifts[sk] || { label: sk, time: '' }
+        var list = all.filter(function (s) { return s.shift === sk })
+        if (!list.length) return ''
+        return '<div class="wb-patrol-row"><span class="wb-patrol-shift">' + esc(sf.label) + '</span>' +
+          list.map(function (s) {
+            return '<span class="wb-patrol-chip' + (myIds[s.id] ? ' mine' : '') + '"><b>' + esc(s.staffName) + '</b> · ' + esc(s.area || '') + '</span>'
+          }).join('') + '</div>'
+      }).join('')
+      $('#wb-patrol-assign').html(mineHtml + '<div class="wb-patrol-today"><div class="small text-secondary mb-1"><i class="bi bi-calendar-check me-1"></i>今日巡逻安排</div>' + rows + '</div>')
+    }
+
+    function renderPointOptions(points) {
+      points = points || []
+      var enabled = points.filter(function (p) { return p.enabled })
+      var allowed = myPatrolAreas()
+      var scopeText = ''
+      if (allowed) {
+        var filtered = enabled.filter(function (p) { return allowed.indexOf(p.area) > -1 })
+        if (filtered.length) {
+          enabled = filtered
+          scopeText = '按今日巡逻排班筛选：' + allowed.join('、') + '（共 ' + enabled.length + ' 个点位）'
+        } else {
+          scopeText = '今日巡逻区域（' + allowed.join('、') + '）暂无可打卡点位，已显示全部点位'
+        }
+      }
+      $('#wb-pat-scope').text(scopeText)
+      var current = $('#wb-pat-point').val()
+      if (!enabled.length) {
+        $('#wb-pat-point').html('<option value="">暂无启用的巡逻点位</option>')
+        return
+      }
+      $('#wb-pat-point').html(enabled.map(function (p) {
+        var suffix = [p.area, p.location].filter(Boolean).join(' · ')
+        return '<option value="' + p.id + '">' + esc(p.name + (suffix ? '（' + suffix + '）' : '')) + '</option>'
+      }).join(''))
+      if (current && enabled.some(function (p) { return String(p.id) === String(current) })) {
+        $('#wb-pat-point').val(current)
+      }
+    }
+
+    function renderTodayPatrols(list) {
+      list = list || []
+      if (!list.length) {
+        $('#wb-patrol-list').html(C.empty('今日暂无巡逻打卡', '完成第一次巡逻后，记录会显示在这里'))
+        return
+      }
+      $('#wb-patrol-list').html(list.map(function (r) {
+        var abnormal = r.status === '异常'
+        return '<div class="wb-patrol-item' + (abnormal ? ' abnormal' : '') + '">' +
+          '<div class="d-flex flex-wrap align-items-center gap-2">' +
+            '<span class="fw-bold">' + esc(r.pointName || '-') + '</span>' +
+            '<span class="badge ' + (D.patrolStatus[r.status] || 'bg-secondary') + '">' + esc(r.status || '-') + '</span>' +
+            (abnormal ? '<span class="small text-danger fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>需关注</span>' : '') +
+          '</div>' +
+          '<div class="wb-mini-meta mt-1"><i class="bi bi-person me-1"></i>' + esc(r.guardName || '-') +
+            ' · <i class="bi bi-clock ms-1 me-1"></i>' + esc(fmt.datetime(r.patrolTime)) + '</div>' +
+          (r.remark ? '<div class="small mt-1">' + esc(r.remark) + '</div>' : '') +
+          '</div>'
+      }).join(''))
+    }
+    function loadTodayPatrols() {
+      return S.patrol.list({ date: todayStr(), limit: 20 }).then(function (list) {
+        renderTodayPatrols(list || [])
+      }).catch(function (err) {
+        failList(err, $('#wb-patrol-list'), '今日巡逻记录')
+      })
+    }
+    $('#wb-pat-save').on('click', function () {
+      var pointId = Number($('#wb-pat-point').val())
+      var status = $('#wb-pat-status').val()
+      var remark = $('#wb-pat-remark').val().trim()
+      if (!pointId) { toast('请选择巡逻点位', 'warning'); return }
+      if (status === '异常' && !remark) {
+        toast('巡逻结果为异常时，请填写现场情况说明', 'warning')
+        $('#wb-pat-remark').trigger('focus')
+        return
+      }
+      withBusy($(this), function () {
+        return S.patrol.save({ pointId: pointId, status: status, remark: remark, photos: [] }).then(function () {
+          toast(status === '异常' ? '异常巡逻已上报，请关注处置' : '巡逻打卡成功', 'success')
+          $('#wb-pat-remark').val('')
+          loadBoard(); loadTodayPatrols()
+        })
+      }, '打卡中…')
+    })
+
+    // ==================== 事件上报 / 处理 ====================
+    function renderEvents(d) {
+      var pending = d.pendingEvents || []
+      var processing = d.processingEvents || []
+      var all = pending.map(function (e) { e._statusOrder = 0; return e })
+        .concat(processing.map(function (e) { e._statusOrder = 1; return e }))
+      all.sort(function (a, b) {
+        var aUrgent = a.level === '紧急' ? 0 : 1, bUrgent = b.level === '紧急' ? 0 : 1
+        if (aUrgent !== bUrgent) return aUrgent - bUrgent
+        if (a._statusOrder !== b._statusOrder) return a._statusOrder - b._statusOrder
+        return String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+      })
+      $('#wb-events').data('loaded', true)
+      if (!all.length) {
+        $('#wb-events').html(C.empty('暂无未结事件', '上报事件后会出现在这里，处置完成后自动移出'))
+        return
+      }
+      $('#wb-events').html(all.map(function (e) {
+        var st = Number(e.status)
+        var meta = D.eventStatus[st] || { label: String(e.status), badge: 'bg-secondary' }
+        var cls = 'wb-event-item' + (e.level === '紧急' ? ' urgent' : '') + (st === 1 ? ' processing' : '')
+        return '<div class="' + cls + '">' +
+          '<div class="d-flex justify-content-between align-items-start gap-2">' +
+            '<div class="wb-min0">' +
+              '<div class="d-flex flex-wrap align-items-center gap-2">' +
+                '<span class="fw-bold">' + esc(e.title) + '</span>' +
+                '<span class="badge ' + (D.eventLevel[e.level] || 'bg-secondary') + '">' + esc(e.level || '') + '</span>' +
+                '<span class="badge ' + meta.badge + '">' + esc(meta.label) + '</span>' +
+                '<span class="badge bg-light text-dark border">' + esc(e.type || '其他') + '</span>' +
+              '</div>' +
+              '<div class="wb-mini-meta mt-1"><i class="bi bi-geo-alt me-1"></i>' + esc(e.location || '-') +
+                ' · 上报人 ' + esc(e.reporter || '-') + ' · ' + esc(fmt.datetime(e.createdAt)) + '</div>' +
+              (e.description ? '<div class="small mt-1">' + esc(e.description) + '</div>' : '') +
+              ((e.handler || e.result) ? '<div class="small text-secondary mt-1"><i class="bi bi-tools me-1"></i>处置人 ' + esc(e.handler || '-') + (e.result ? '：' + esc(e.result) : '') + '</div>' : '') +
+            '</div>' +
+            '<div class="flex-shrink-0"><button type="button" class="btn btn-sm btn-outline-primary" data-wb-event-handle="' + e.id + '"><i class="bi bi-check2-circle me-1"></i>处理完成</button></div>' +
+          '</div></div>'
+      }).join(''))
+    }
+
+    function resetEventForm() {
+      $('#wb-ev-title, #wb-ev-location, #wb-ev-desc').val('')
+      $('#wb-ev-type').val('纠纷'); $('#wb-ev-level').val('一般')
+    }
+    $('#wb-ev-save').on('click', function () {
+      var payload = {
+        title: $('#wb-ev-title').val().trim(), type: $('#wb-ev-type').val(), level: $('#wb-ev-level').val(),
+        location: $('#wb-ev-location').val().trim(), description: $('#wb-ev-desc').val().trim(), photos: []
+      }
+      if (!payload.title || !payload.location || !payload.description) {
+        toast('请填写事件标题、事发位置和事件描述', 'warning')
+        return
+      }
+      withBusy($(this), function () {
+        return S.event.save(payload).then(function () {
+          toast('事件已上报，已进入未结事件列表', 'success')
+          resetEventForm()
+          loadBoard()
+        })
+      }, '提交中…')
+    })
+
+    function findEvent(id) {
+      if (!state.board) return null
+      return findById(state.board.pendingEvents || [], id) || findById(state.board.processingEvents || [], id)
+    }
+    function openHandleModal(id) {
+      var e = findEvent(id)
+      if (!e) { toast('事件数据已变化，请刷新后重试', 'warning'); return }
+      $('#wb-handle-id').val(e.id)
+      var meta = D.eventStatus[Number(e.status)] || { label: String(e.status), badge: 'bg-secondary' }
+      $('#wb-handle-info').html(
+        '<div class="fw-bold mb-1">' + esc(e.title) + '</div>' +
+        '<div class="d-flex flex-wrap gap-2 align-items-center mb-1">' +
+          '<span class="badge ' + (D.eventLevel[e.level] || 'bg-secondary') + '">' + esc(e.level || '') + '</span>' +
+          '<span class="badge ' + meta.badge + '">' + esc(meta.label) + '</span>' +
+          '<span class="text-secondary"><i class="bi bi-geo-alt me-1"></i>' + esc(e.location || '-') + '</span>' +
+        '</div>' +
+        (e.description ? '<div class="text-secondary">' + esc(e.description) + '</div>' : '') +
+        '<div class="text-secondary mt-1">上报人：' + esc(e.reporter || '-') + ' · ' + esc(fmt.datetime(e.createdAt)) + '</div>'
+      )
+      $('#wb-handle-result').val(e.result || '')
+      showModal('wbHandleModal')
+    }
+    $(document).on('click', '[data-wb-event-handle]', function () {
+      openHandleModal(Number($(this).data('wb-event-handle')))
+    })
+    $('#wb-handle-save').on('click', function () {
+      var id = Number($('#wb-handle-id').val())
+      var result = $('#wb-handle-result').val().trim()
+      if (!result) {
+        toast('请填写处置结果', 'warning')
+        $('#wb-handle-result').trigger('focus')
+        return
+      }
+      withBusy($(this), function () {
+        return S.event.handle({ id: id, result: result, status: 2 }).then(function () {
+          toast('事件已处置完成', 'success')
+          hideModal('wbHandleModal')
+          loadBoard()
+        })
+      }, '提交中…')
+    })
+
+    // ==================== 刷新 ====================
+    function loadAll() {
+      return Promise.all([loadBoard(), loadRecentAccess(), loadTodayPatrols(), loadGateOptions()])
+    }
+    $('#wb-refresh').on('click', function () {
+      withBusy($(this), function () { return loadAll() }, '刷新中…')
+    })
+
+    loadAll()
+  })
+  </script>
+</body>
+</html>

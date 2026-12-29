@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>维保工单 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+</head>
+<body data-roles="logistics,sysadmin,equipment" data-title="维保工单">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 统计卡片 -->
+        <div class="row g-3 mb-3" id="mo-stats">
+          <div class="col-12 text-secondary small py-2"><span class="spinner-border spinner-border-sm me-2"></span>正在加载维保统计…</div>
+        </div>
+
+        <!-- 维保工单 -->
+        <div class="hl-card">
+          <div class="hl-card-title">
+            <i class="bi bi-tools text-primary"></i>维保工单
+            <span class="badge bg-light text-secondary border ms-1" id="mo-count"></span>
+            <span class="ms-auto small fw-normal text-secondary d-none d-md-inline">待处理 → 处理中 → 已完成；完成时须填写处理结果</span>
+          </div>
+          <div class="hl-toolbar">
+            <select class="form-select form-select-sm" id="mo-status" style="width:140px" aria-label="按工单状态筛选">
+              <option value="">全部状态</option>
+              <option value="0">待处理</option>
+              <option value="1">处理中</option>
+              <option value="2">已完成</option>
+            </select>
+            <input type="search" class="form-control form-control-sm" id="mo-keyword" style="width:260px;max-width:100%" placeholder="单号 / 设备 / 标题 / 责任人" aria-label="工单关键字">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-mo-reset"><i class="bi bi-arrow-counterclockwise me-1"></i>重置</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-mo-refresh"><i class="bi bi-arrow-clockwise me-1"></i>刷新</button>
+            <button type="button" class="btn btn-sm btn-success ms-auto" id="btn-add-mo"><i class="bi bi-plus-lg me-1"></i>新增工单</button>
+          </div>
+          <div id="mo-list">
+            <div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-2"></span>维保工单加载中…</div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 新增维保工单 Modal -->
+  <div class="modal fade" id="moModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-plus-circle me-1"></i>新增维保工单</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="mo-equipment">维保设备 <span class="text-danger">*</span></label>
+              <select class="form-select" id="mo-equipment"></select>
+              <div class="form-text">设备下拉来自设备台账，选择后自动带出名称与责任人。</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="mo-equip-name">设备名称（自动带出）</label>
+              <input type="text" class="form-control bg-light" id="mo-equip-name" readonly placeholder="选择设备后自动显示">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="mo-title">工单标题 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="mo-title" maxlength="120" placeholder="如 生活水泵 1# 轴承保养">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="mo-assignee">责任人</label>
+              <select class="form-select" id="mo-assignee"></select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="mo-priority">优先级</label>
+              <select class="form-select" id="mo-priority">
+                <option value="0">普通</option>
+                <option value="1">紧急</option>
+                <option value="2">特急</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="mo-plandate">计划日期</label>
+              <input type="date" class="form-control" id="mo-plandate">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="mo-desc">故障描述</label>
+              <textarea class="form-control" id="mo-desc" rows="3" maxlength="500" placeholder="描述故障现象、位置与处理要求（选填）"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="mo-save"><i class="bi bi-check2 me-1"></i>创建工单</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 完成维保工单 Modal -->
+  <div class="modal fade" id="finishModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-check2-circle me-1"></i>完成维保工单</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-light border small mb-3" id="fin-info"></div>
+          <div class="mb-0">
+            <label class="form-label" for="fin-result">处理结果 <span class="text-danger">*</span></label>
+            <textarea class="form-control" id="fin-result" rows="4" maxlength="300" placeholder="请填写处理过程与结果，如：更换轴承并试运行 30 分钟，压力正常"></textarea>
+            <div class="form-text">提交后工单状态变为“已完成”，并记录完成时间与处理结果。</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-success" id="fin-save"><i class="bi bi-check2-circle me-1"></i>提交完成</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/api/facility.js"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    'use strict'
+    var C = window.HL.C, esc = window.HL.escapeHtml, D = window.HL.DICT
+    var api = window.HL.api.facility
+    var orderCache = []
+    var equipmentCache = []
+    var workers = []
+    var finishingId = null
+
+    // ---------- 通用小工具 ----------
+    function openModal(id) {
+      bootstrap.Modal.getOrCreateInstance(document.getElementById(id)).show()
+    }
+    function closeModal(id) {
+      var el = document.getElementById(id)
+      var m = el ? bootstrap.Modal.getInstance(el) : null
+      if (m) m.hide()
+    }
+    function errBox(msg, retry) {
+      return '<div class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0">' +
+        '<span><i class="bi bi-exclamation-triangle me-1"></i>' + esc(msg || '加载失败，请稍后重试') + '</span>' +
+        '<button type="button" class="btn btn-sm btn-outline-danger" data-retry="' + esc(retry) + '">重试</button></div>'
+    }
+    function loadingBox(text) {
+      return '<div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-2"></span>' + esc(text || '加载中…') + '</div>'
+    }
+    function pad2(n) { return n < 10 ? '0' + n : '' + n }
+    function todayStr() {
+      var d = new Date()
+      return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())
+    }
+    function findOrder(id) {
+      for (var i = 0; i < orderCache.length; i++) {
+        if (Number(orderCache[i].id) === Number(id)) return orderCache[i]
+      }
+      return null
+    }
+    function workerOptions(selectedId, selectedName) {
+      var html = '<option value="">未指定（沿用设备责任人）</option>'
+      var found = false
+      workers.forEach(function (w) {
+        var sel = Number(selectedId) === Number(w.id) ? ' selected' : ''
+        if (sel) found = true
+        html += '<option value="' + esc(w.id) + '" data-name="' + esc(w.name) + '"' + sel + '>' + esc(w.name) + (w.trade ? '（' + esc(w.trade) + '）' : '') + '</option>'
+      })
+      if (selectedId && !found && selectedName) {
+        html += '<option value="' + esc(selectedId) + '" data-name="' + esc(selectedName) + '" selected>' + esc(selectedName) + '（当前责任人）</option>'
+      }
+      return html
+    }
+    function loadWorkers() {
+      return api.worker.list().then(function (list) {
+        workers = list || []
+        return workers
+      }).catch(function (err) {
+        window.HL.toast('维修人员列表加载失败：' + (err.message || '未知错误'), 'danger')
+        return workers
+      })
+    }
+    function loadEquipment() {
+      return api.equipment.list({}).then(function (list) {
+        equipmentCache = list || []
+        return equipmentCache
+      }).catch(function (err) {
+        window.HL.toast('设备列表加载失败：' + (err.message || '未知错误'), 'danger')
+        return equipmentCache
+      })
+    }
+    function ensureRefData() {
+      var tasks = []
+      if (!workers.length) tasks.push(loadWorkers())
+      if (!equipmentCache.length) tasks.push(loadEquipment())
+      return tasks.length ? Promise.all(tasks) : Promise.resolve()
+    }
+
+    // ---------- 工单列表 + 统计 ----------
+    function loadOrders() {
+      $('#mo-list').html(loadingBox('维保工单加载中…'))
+      return api.maintenance.list({}).then(function (list) {
+        orderCache = list || []
+        renderOrders()
+      }).catch(function (err) {
+        orderCache = []
+        $('#mo-count').text('')
+        $('#mo-stats').html('<div class="col-12">' + errBox('维保统计加载失败：' + (err.message || '未知错误'), 'orders') + '</div>')
+        $('#mo-list').html(errBox('维保工单加载失败：' + (err.message || '未知错误'), 'orders'))
+        window.HL.toast(err.message || '维保工单加载失败', 'danger')
+      })
+    }
+    function filteredOrders() {
+      var st = $('#mo-status').val() || ''
+      var kw = $.trim($('#mo-keyword').val() || '').toLowerCase()
+      return orderCache.filter(function (o) {
+        if (st !== '' && String(o.status) !== String(st)) return false
+        if (kw) {
+          var hay = [o.orderNo, o.equipmentName, o.title, o.faultDesc, o.assigneeName].join(' ').toLowerCase()
+          if (hay.indexOf(kw) < 0) return false
+        }
+        return true
+      })
+    }
+    function renderOrders() {
+      // 统计基于全部工单（不受筛选影响）
+      var pending = 0, processing = 0, done = 0
+      orderCache.forEach(function (o) {
+        var s = Number(o.status)
+        if (s === 1) processing++
+        else if (s === 2) done++
+        else pending++
+      })
+      $('#mo-stats').html(
+        '<div class="col-12 col-lg-4">' + C.statCard({ title: '待处理', value: pending, icon: 'bi-hourglass-top', color: 'stat-card--orange', extra: '已创建，等待开始处理' }) + '</div>' +
+        '<div class="col-6 col-lg-4">' + C.statCard({ title: '处理中', value: processing, icon: 'bi-tools', color: 'stat-card--cyan', extra: '责任人正在处理' }) + '</div>' +
+        '<div class="col-6 col-lg-4">' + C.statCard({ title: '已完成', value: done, icon: 'bi-check2-circle', color: 'stat-card--green', extra: '已填写处理结果并归档' }) + '</div>'
+      )
+      var list = filteredOrders()
+      $('#mo-count').text('共 ' + list.length + ' 条')
+      if (!list.length) {
+        var hint = orderCache.length ? '可调整状态或关键字筛选条件' : '点击右上角“新增工单”，或到设备台账对设备“发起维保”'
+        $('#mo-list').html(C.empty('暂无维保工单', hint))
+        return
+      }
+      var rows = list.map(function (o) {
+        var st = D.maintStatus[o.status] || { label: '未知', badge: 'bg-secondary' }
+        var stNum = Number(o.status)
+        var actions = ''
+        if (stNum === 0) {
+          actions += '<button type="button" class="btn btn-sm btn-primary" data-mo-start="' + esc(o.id) + '"><i class="bi bi-play-fill me-1"></i>开始处理</button>'
+        }
+        if (stNum === 0 || stNum === 1) {
+          actions += '<button type="button" class="btn btn-sm btn-success" data-mo-finish="' + esc(o.id) + '"><i class="bi bi-check2-circle me-1"></i>完成</button>'
+        }
+        actions += '<button type="button" class="btn btn-sm btn-outline-danger" data-mo-del="' + esc(o.id) + '"><i class="bi bi-trash me-1"></i>删除</button>'
+        var descHtml = o.faultDesc ? '<div class="small text-secondary mt-1">' + esc(o.faultDesc) + '</div>' : ''
+        var resultHtml = (stNum === 2 && o.result) ? '<div class="small text-success mt-1"><i class="bi bi-check2 me-1"></i>处理结果：' + esc(o.result) + '</div>' : ''
+        return '<tr>' +
+          '<td class="text-nowrap small fw-semibold">' + esc(o.orderNo || '-') + '</td>' +
+          '<td class="fw-semibold">' + esc(o.equipmentName || '-') + '</td>' +
+          '<td style="min-width:200px"><div class="fw-semibold">' + esc(o.title || '-') + '</div>' + descHtml + resultHtml + '</td>' +
+          '<td>' + C.priorityTag(Number(o.priority) || 0) + '</td>' +
+          '<td class="text-nowrap">' + (o.assigneeName ? esc(o.assigneeName) : '<span class="text-secondary">未指派</span>') + '</td>' +
+          '<td class="text-nowrap small">' + (o.planDate ? esc(o.planDate) : '<span class="text-secondary">-</span>') + '</td>' +
+          '<td><span class="badge ' + st.badge + '">' + esc(st.label) + '</span></td>' +
+          '<td><div class="d-flex flex-wrap gap-1 justify-content-end">' + actions + '</div></td>' +
+          '</tr>'
+      }).join('')
+      $('#mo-list').html(
+        '<div class="table-responsive"><table class="table table-hover align-middle mb-0">' +
+        '<thead class="table-light"><tr><th>单号</th><th>设备</th><th>标题</th><th>优先级</th><th>责任人</th><th>计划日期</th><th>状态</th><th class="text-end">操作</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div>'
+      )
+    }
+
+    // ---------- 新增工单 ----------
+    function equipmentOptions() {
+      var html = '<option value="">请选择设备</option>'
+      equipmentCache.forEach(function (e) {
+        html += '<option value="' + esc(e.id) + '" data-name="' + esc(e.name) + '" data-owner-id="' + esc(e.ownerId == null ? '' : e.ownerId) + '" data-owner-name="' + esc(e.ownerName || '') + '">' +
+          esc((e.code ? e.code + ' · ' : '') + e.name) + '</option>'
+      })
+      return html
+    }
+    function resetOrderForm() {
+      $('#mo-equipment').html(equipmentOptions())
+      $('#mo-equipment').val('')
+      $('#mo-equip-name').val('')
+      $('#mo-title').val('')
+      $('#mo-assignee').html(workerOptions(null, ''))
+      $('#mo-priority').val('0')
+      $('#mo-plandate').val(todayStr())
+      $('#mo-desc').val('')
+    }
+    function onOrderEquipmentChange() {
+      var val = $('#mo-equipment').val()
+      var $opt = $('#mo-equipment option:selected')
+      if (!val) {
+        $('#mo-equip-name').val('')
+        $('#mo-title').val('')
+        $('#mo-assignee').html(workerOptions(null, ''))
+        return
+      }
+      var name = $opt.attr('data-name') || ''
+      $('#mo-equip-name').val(name)
+      $('#mo-title').val(name + ' 维保工单')
+      var oid = $opt.attr('data-owner-id') || ''
+      var oname = $opt.attr('data-owner-name') || ''
+      $('#mo-assignee').html(workerOptions(oid ? Number(oid) : null, oname))
+    }
+    $('#btn-add-mo').on('click', function () {
+      ensureRefData().then(function () {
+        resetOrderForm()
+        openModal('moModal')
+        if (!equipmentCache.length) window.HL.toast('暂无设备台账数据，请先到“设备台账”新增设备', 'warning')
+      })
+    })
+    $('#mo-equipment').on('change', onOrderEquipmentChange)
+    $('#mo-save').on('click', function () {
+      var eqId = Number($('#mo-equipment').val())
+      if (!eqId) { window.HL.toast('请选择维保设备', 'warning'); $('#mo-equipment').focus(); return }
+      var title = $.trim($('#mo-title').val())
+      if (!title) { window.HL.toast('请填写工单标题', 'warning'); $('#mo-title').focus(); return }
+      var assigneeVal = $('#mo-assignee').val()
+      var payload = {
+        equipmentId: eqId,
+        equipmentName: $('#mo-equip-name').val() || '',
+        title: title,
+        faultDesc: $.trim($('#mo-desc').val()),
+        priority: Number($('#mo-priority').val()),
+        assigneeId: assigneeVal === '' ? null : Number(assigneeVal),
+        assigneeName: assigneeVal === '' ? '' : ($('#mo-assignee option:selected').attr('data-name') || ''),
+        planDate: $('#mo-plandate').val() || null
+      }
+      var $btn = $(this)
+      $btn.prop('disabled', true)
+      api.maintenance.save(payload).then(function (res) {
+        window.HL.toast((res && res.message) || '维保工单已创建', 'success')
+        closeModal('moModal')
+        loadOrders()
+      }).catch(function (err) {
+        window.HL.toast(err.message || '创建维保工单失败', 'danger')
+      }).then(function () { $btn.prop('disabled', false) })
+    })
+
+    // ---------- 开始处理 ----------
+    $(document).on('click', '[data-mo-start]', function () {
+      var order = findOrder($(this).data('mo-start'))
+      if (!order) { window.HL.toast('未找到该工单，请刷新后重试', 'warning'); return }
+      var $btn = $(this)
+      $btn.prop('disabled', true)
+      api.maintenance.start({ id: order.id }).then(function (res) {
+        window.HL.toast(typeof res === 'string' ? res : '工单已开始处理', 'success')
+        loadOrders()
+      }).catch(function (err) {
+        window.HL.toast(err.message || '开始处理失败', 'danger')
+      }).then(function () { $btn.prop('disabled', false) })
+    })
+
+    // ---------- 完成工单 ----------
+    $(document).on('click', '[data-mo-finish]', function () {
+      var order = findOrder($(this).data('mo-finish'))
+      if (!order) { window.HL.toast('未找到该工单，请刷新后重试', 'warning'); return }
+      finishingId = order.id
+      $('#fin-info').html(
+        '<div class="fw-semibold">' + esc(order.orderNo || '') + ' · ' + esc(order.title || '') + '</div>' +
+        '<div class="mt-1">设备：' + esc(order.equipmentName || '-') + ' · 责任人：' + (order.assigneeName ? esc(order.assigneeName) : '未指派') + ' · 优先级：' + esc((D.priority[order.priority] || {}).label || '-') + '</div>' +
+        (order.faultDesc ? '<div class="mt-1 text-secondary">故障描述：' + esc(order.faultDesc) + '</div>' : '')
+      )
+      $('#fin-result').val('')
+      openModal('finishModal')
+    })
+    $('#fin-save').on('click', function () {
+      if (!finishingId) { window.HL.toast('工单信息已失效，请关闭弹窗重试', 'warning'); return }
+      var result = $.trim($('#fin-result').val())
+      if (!result) { window.HL.toast('请填写处理结果', 'warning'); $('#fin-result').focus(); return }
+      var $btn = $(this)
+      $btn.prop('disabled', true)
+      api.maintenance.finish({ id: finishingId, result: result }).then(function (res) {
+        window.HL.toast(typeof res === 'string' ? res : '工单已完成', 'success')
+        closeModal('finishModal')
+        loadOrders()
+      }).catch(function (err) {
+        window.HL.toast(err.message || '完成工单失败', 'danger')
+      }).then(function () { $btn.prop('disabled', false) })
+    })
+
+    // ---------- 删除工单 ----------
+    $(document).on('click', '[data-mo-del]', function () {
+      var order = findOrder($(this).data('mo-del'))
+      if (!order) { window.HL.toast('未找到该工单，请刷新后重试', 'warning'); return }
+      var extra = Number(order.status) === 2 ? '该工单已完成，删除后处理结果与完成时间将不可恢复。' : '删除后不可恢复。'
+      if (!confirm('确认删除维保工单「' + (order.orderNo || '') + ' · ' + (order.title || '') + '」？\n' + extra)) return
+      var $btn = $(this)
+      $btn.prop('disabled', true)
+      api.maintenance.remove({ id: order.id }).then(function (res) {
+        window.HL.toast(typeof res === 'string' ? res : '维保工单已删除', 'success')
+        loadOrders()
+      }).catch(function (err) {
+        window.HL.toast(err.message || '删除维保工单失败', 'danger')
+      }).then(function () { $btn.prop('disabled', false) })
+    })
+
+    // ---------- 筛选 / 刷新 / 重试 ----------
+    $('#mo-status').on('change', renderOrders)
+    $('#mo-keyword').on('input', window.HL.debounce(renderOrders, 300))
+    $('#mo-keyword').on('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); renderOrders() } })
+    $('#btn-mo-reset').on('click', function () {
+      $('#mo-status').val('')
+      $('#mo-keyword').val('')
+      renderOrders()
+    })
+    $('#btn-mo-refresh').on('click', loadOrders)
+    $(document).on('click', '[data-retry]', function () {
+      if ($(this).data('retry') === 'orders') loadOrders()
+    })
+
+    // ---------- 初始化 ----------
+    loadEquipment()
+    loadWorkers()
+    loadOrders()
+  })
+  </script>
+</body>
+</html>

@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>消防安全 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+</head>
+<body data-roles="logistics,sysadmin,equipment" data-title="消防安全">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 统计卡片 -->
+        <div class="row g-3 mb-3" id="fire-stats">
+          <div class="col-12 text-secondary small py-2"><span class="spinner-border spinner-border-sm me-2"></span>正在加载消防统计…</div>
+        </div>
+
+        <!-- 消防设施台账 -->
+        <div class="hl-card">
+          <div class="hl-card-title">
+            <i class="bi bi-fire text-danger"></i>消防设施台账
+            <span class="badge bg-light text-secondary border ms-1" id="fire-count"></span>
+            <span class="ms-auto small fw-normal text-secondary d-none d-md-inline">有效期不足 30 天为临期，已过有效期为过期；过期行标红、临期行标黄</span>
+          </div>
+          <div class="hl-toolbar">
+            <select class="form-select form-select-sm" id="fire-category" style="width:132px" aria-label="按设施类别筛选">
+              <option value="">全部类别</option>
+            </select>
+            <select class="form-select form-select-sm" id="fire-status" style="width:132px" aria-label="按有效期状态筛选">
+              <option value="">全部状态</option>
+              <option value="已过期">已过期</option>
+              <option value="临期">临期</option>
+              <option value="正常">正常</option>
+            </select>
+            <input type="search" class="form-control form-control-sm" id="fire-keyword" style="width:230px;max-width:100%" placeholder="编号 / 名称 / 位置 / 备注" aria-label="消防设施关键字">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-fire-reset"><i class="bi bi-arrow-counterclockwise me-1"></i>重置</button>
+            <button type="button" class="btn btn-sm btn-success ms-auto" id="btn-add-fire"><i class="bi bi-plus-lg me-1"></i>新增设施</button>
+          </div>
+          <div id="fire-list">
+            <div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-2"></span>消防设施加载中…</div>
+          </div>
+        </div>
+
+        <!-- 最近检查记录 -->
+        <div class="hl-card">
+          <div class="hl-card-title">
+            <i class="bi bi-clipboard2-pulse text-primary"></i>最近检查记录
+            <span class="badge bg-light text-secondary border ms-1" id="fire-check-count"></span>
+            <span class="ms-auto small fw-normal text-secondary d-none d-md-inline">按检查时间倒序 · 最近 20 条</span>
+          </div>
+          <div class="hl-toolbar">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-check-refresh"><i class="bi bi-arrow-clockwise me-1"></i>刷新记录</button>
+            <span class="small text-secondary ms-auto d-none d-sm-inline"><i class="bi bi-info-circle me-1"></i>在设施台账点击“登记检查”后，新记录会显示在此处</span>
+          </div>
+          <div id="fire-check-list">
+            <div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-2"></span>检查记录加载中…</div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 新增 / 编辑消防设施 Modal -->
+  <div class="modal fade" id="fireModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title" id="fire-modal-title">新增消防设施</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="fire-id">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="fire-code">设施编号 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="fire-code" maxlength="30" placeholder="如 FF-017" autocomplete="off">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="fire-name">设施名称 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="fire-name" maxlength="80" placeholder="如 1号楼大厅灭火器" autocomplete="off">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="fire-cat">设施类别 <span class="text-danger">*</span></label>
+              <select class="form-select" id="fire-cat"></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="fire-qty">数量 <span class="text-danger">*</span></label>
+              <input type="number" class="form-control" id="fire-qty" min="1" max="99999" step="1" value="1">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="fire-location">安装位置</label>
+              <input type="text" class="form-control" id="fire-location" maxlength="120" placeholder="如 1号楼大厅">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="fire-expire">有效期至 <span class="text-danger">*</span></label>
+              <input type="date" class="form-control" id="fire-expire">
+              <div class="form-text">保存后按有效期自动计算“临期 / 已过期 / 正常”。</div>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="fire-remark">备注</label>
+              <textarea class="form-control" id="fire-remark" rows="2" maxlength="200" placeholder="选填，如检查要求、更换记录"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="fire-save"><i class="bi bi-check2 me-1"></i>保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 登记检查 Modal -->
+  <div class="modal fade" id="fireCheckModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-clipboard2-check me-1"></i>登记检查</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-light border small mb-3" id="fc-info"></div>
+          <div class="mb-3">
+            <label class="form-label d-block">检查结果 <span class="text-danger">*</span></label>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="fc-result" id="fc-result-normal" value="正常" checked>
+              <label class="form-check-label text-success fw-semibold" for="fc-result-normal"><i class="bi bi-check-circle me-1"></i>正常</label>
+            </div>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="fc-result" id="fc-result-abnormal" value="异常">
+              <label class="form-check-label text-danger fw-semibold" for="fc-result-abnormal"><i class="bi bi-exclamation-triangle me-1"></i>异常</label>
+            </div>
+          </div>
+          <div class="mb-0">
+            <label class="form-label" for="fc-remark">检查备注</label>
+            <textarea class="form-control" id="fc-remark" rows="3" maxlength="200" placeholder="如 外观完好、压力正常、在有效期内；异常时请说明问题"></textarea>
+          </div>
+          <div class="small text-secondary mt-2"><i class="bi bi-info-circle me-1"></i>提交后写入检查记录，并更新该设施的“上次检查”为今天。</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="fc-save"><i class="bi bi-check2-circle me-1"></i>提交检查记录</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/api/facility.js"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    'use strict'
+    var C = window.HL.C, esc = window.HL.escapeHtml, fmt = window.HL.fmt
+    var api = window.HL.api.facility
+    var fireCache = []
+    var editingFireId = null
+    var checkingFireId = null
+    var DEFAULT_CATS = ['灭火器', '消火栓', '喷淋', '烟感', '应急照明']
+
+    // ---------- 通用小工具 ----------
+    function openModal(id) {
+      bootstrap.Modal.getOrCreateInstance(document.getElementById(id)).show()
+    }
+    function closeModal(id) {
+      var el = document.getElementById(id)
+      var m = el ? bootstrap.Modal.getInstance(el) : null
+      if (m) m.hide()
+    }
+    function errBox(msg, retry) {
+      return '<div class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0">' +
+        '<span><i class="bi bi-exclamation-triangle me-1"></i>' + esc(msg || '加载失败，请稍后重试') + '</span>' +
+        '<button type="button" class="btn btn-sm btn-outline-danger" data-retry="' + esc(retry) + '">重试</button></div>'
+    }
+    function loadingBox(text) {
+      return '<div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-2"></span>' + esc(text || '加载中…') + '</div>'
+    }
+    function findFire(id) {
+      for (var i = 0; i < fireCache.length; i++) {
+        if (Number(fireCache[i].id) === Number(id)) return fireCache[i]
+      }
+      return null
+    }
+    function statusBadge(s) {
+      if (s === '已过期') return '<span class="badge bg-danger">已过期</span>'
+      if (s === '临期') return '<span class="badge bg-warning text-dark">临期</span>'
+      return '<span class="badge bg-success">正常</span>'
+    }
+    function daysCell(d) {
+      if (d === null || d === undefined || d === '') return '<span class="text-secondary">-</span>'
+      d = Number(d)
+      if (d < 0) return '<span class="text-danger fw-semibold">已过期 ' + Math.abs(d) + ' 天</span>'
+      if (d === 0) return '<span class="text-warning fw-semibold">今日到期</span>'
+      return '<span class="' + (d <= 30 ? 'text-warning fw-semibold' : '') + '">' + d + ' 天</span>'
+    }
+    function allCategories() {
+      var cats = DEFAULT_CATS.slice()
+      fireCache.forEach(function (f) {
+        if (f.category && cats.indexOf(f.category) < 0) cats.push(f.category)
+      })
+      return cats
+    }
+    function syncCategorySelects() {
+      var cats = allCategories()
+      var cur = $('#fire-category').val() || ''
+      var html = '<option value="">全部类别</option>'
+      cats.forEach(function (c) { html += '<option value="' + esc(c) + '">' + esc(c) + '</option>' })
+      $('#fire-category').html(html)
+      if (cur) {
+        $('#fire-category').val(cur)
+        if ($('#fire-category').val() !== cur) $('#fire-category').val('')
+      }
+    }
+    function categoryOptions(selected) {
+      var cats = allCategories()
+      if (selected && cats.indexOf(selected) < 0) cats.push(selected)
+      return cats.map(function (c) {
+        return '<option value="' + esc(c) + '"' + (c === selected ? ' selected' : '') + '>' + esc(c) + '</option>'
+      }).join('')
+    }
+
+    // ---------- 消防设施 ----------
+    function loadFires() {
+      $('#fire-list').html(loadingBox('消防设施加载中…'))
+      return api.fire.list({}).then(function (list) {
+        fireCache = list || []
+        syncCategorySelects()
+        renderFires()
+      }).catch(function (err) {
+        fireCache = []
+        $('#fire-count').text('')
+        $('#fire-stats').html('<div class="col-12">' + errBox('消防统计加载失败：' + (err.message || '未知错误'), 'fires') + '</div>')
+        $('#fire-list').html(errBox('消防设施加载失败：' + (err.message || '未知错误'), 'fires'))
+        window.HL.toast(err.message || '消防设施加载失败', 'danger')
+      })
+    }
+    function filteredFires() {
+      var cat = $('#fire-category').val() || ''
+      var st = $('#fire-status').val() || ''
+      var kw = $.trim($('#fire-keyword').val() || '').toLowerCase()
+      return fireCache.filter(function (f) {
+        if (cat && f.category !== cat) return false
+        if (st && f.status !== st) return false
+        if (kw) {
+          var hay = [f.code, f.name, f.location, f.remark, f.category].join(' ').toLowerCase()
+          if (hay.indexOf(kw) < 0) return false
+        }
+        return true
+      })
+    }
+    function renderFires() {
+      // 统计基于全量数据，不受筛选影响
+      var expiring = 0, expired = 0, normal = 0
+      fireCache.forEach(function (f) {
+        if (f.status === '已过期') expired++
+        else if (f.status === '临期') expiring++
+        else normal++
+      })
+      $('#fire-stats').html(
+        '<div class="col-6 col-lg-3">' + C.statCard({ title: '设施总数', value: fireCache.length, icon: 'bi-fire', color: 'stat-card--cyan', extra: '消防设施台账' }) + '</div>' +
+        '<div class="col-6 col-lg-3">' + C.statCard({ title: '临期', value: expiring, icon: 'bi-hourglass-split', color: 'stat-card--orange', extra: '30 天内到期，请尽快更换' }) + '</div>' +
+        '<div class="col-6 col-lg-3">' + C.statCard({ title: '过期', value: expired, icon: 'bi-exclamation-octagon', color: 'stat-card--red', extra: '已过有效期，需立即处置' }) + '</div>' +
+        '<div class="col-6 col-lg-3">' + C.statCard({ title: '正常', value: normal, icon: 'bi-shield-check', color: 'stat-card--green', extra: '在有效期内' }) + '</div>'
+      )
+      var list = filteredFires()
+      $('#fire-count').text('共 ' + list.length + ' 项')
+      if (!list.length) {
+        var hint = fireCache.length ? '可调整类别、状态或关键字筛选条件' : '点击右上角“新增设施”登记消防设施台账'
+        $('#fire-list').html(C.empty('暂无消防设施', hint))
+        return
+      }
+      var rows = list.map(function (f) {
+        var rowCls = f.status === '已过期' ? ' class="table-danger"' : (f.status === '临期' ? ' class="table-warning"' : '')
+        return '<tr' + rowCls + '>' +
+          '<td class="fw-semibold text-nowrap">' + esc(f.code) + '</td>' +
+          '<td class="fw-semibold">' + esc(f.name) + '</td>' +
+          '<td><span class="badge bg-light text-dark border">' + esc(f.category || '-') + '</span></td>' +
+          '<td class="small">' + (f.location ? esc(f.location) : '<span class="text-secondary">-</span>') + '</td>' +
+          '<td class="text-nowrap">' + Number(f.quantity || 0) + '</td>' +
+          '<td class="text-nowrap small">' + esc(f.expireDate || '-') + '</td>' +
+          '<td class="text-nowrap small">' + daysCell(f.daysLeft) + '</td>' +
+          '<td class="text-nowrap small">' + (f.lastCheckDate ? esc(f.lastCheckDate) : '<span class="text-secondary">未检查</span>') + '</td>' +
+          '<td>' + statusBadge(f.status) + '</td>' +
+          '<td><div class="d-flex flex-wrap gap-1 justify-content-end">' +
+            '<button type="button" class="btn btn-sm btn-outline-primary" data-check-fire="' + esc(f.id) + '"><i class="bi bi-clipboard2-check me-1"></i>登记检查</button>' +
+            '<button type="button" class="btn btn-sm btn-outline-primary" data-edit-fire="' + esc(f.id) + '"><i class="bi bi-pencil me-1"></i>编辑</button>' +
+            '<button type="button" class="btn btn-sm btn-outline-danger" data-del-fire="' + esc(f.id) + '"><i class="bi bi-trash me-1"></i>删除</button>' +
+          '</div></td></tr>'
+      }).join('')
+      $('#fire-list').html(
+        '<div class="table-responsive"><table class="table table-hover align-middle mb-0">' +
+        '<thead class="table-light"><tr><th>编号</th><th>名称</th><th>类别</th><th>位置</th><th>数量</th><th>有效期</th><th>剩余天数</th><th>上次检查</th><th>状态</th><th class="text-end">操作</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div>'
+      )
+    }
+
+    // ---------- 新增 / 编辑消防设施 ----------
+    function resetFireForm() {
+      editingFireId = null
+      $('#fire-modal-title').text('新增消防设施')
+      $('#fire-id').val('')
+      $('#fire-code').val('')
+      $('#fire-name').val('')
+      $('#fire-cat').html(categoryOptions('灭火器'))
+      $('#fire-qty').val(1)
+      $('#fire-location').val('')
+      $('#fire-expire').val('')
+      $('#fire-remark').val('')
+    }
+    function fillFireForm(row) {
+      editingFireId = row.id
+      $('#fire-modal-title').text('编辑消防设施')
+      $('#fire-id').val(row.id)
+      $('#fire-code').val(row.code || '')
+      $('#fire-name').val(row.name || '')
+      $('#fire-cat').html(categoryOptions(row.category || '灭火器'))
+      $('#fire-qty').val(row.quantity || 1)
+      $('#fire-location').val(row.location || '')
+      $('#fire-expire').val(row.expireDate || '')
+      $('#fire-remark').val(row.remark || '')
+    }
+    $('#btn-add-fire').on('click', function () { resetFireForm(); openModal('fireModal') })
+    $(document).on('click', '[data-edit-fire]', function () {
+      var row = findFire($(this).data('edit-fire'))
+      if (!row) { window.HL.toast('未找到该消防设施，请刷新列表后重试', 'warning'); return }
+      fillFireForm(row)
+      openModal('fireModal')
+    })
+    $('#fire-save').on('click', function () {
+      var code = $.trim($('#fire-code').val()), name = $.trim($('#fire-name').val())
+      if (!code) { window.HL.toast('请填写设施编号', 'warning'); $('#fire-code').focus(); return }
+      if (!name) { window.HL.toast('请填写设施名称', 'warning'); $('#fire-name').focus(); return }
+      var qty = Number($('#fire-qty').val())
+      if (!isFinite(qty) || qty < 1 || Math.floor(qty) !== qty) { window.HL.toast('数量应为大于 0 的整数', 'warning'); $('#fire-qty').focus(); return }
+      var expire = $('#fire-expire').val()
+      if (!expire) { window.HL.toast('请选择有效期', 'warning'); $('#fire-expire').focus(); return }
+      var payload = {
+        code: code,
+        name: name,
+        category: $('#fire-cat').val(),
+        location: $.trim($('#fire-location').val()),
+        quantity: qty,
+        expireDate: expire,
+        remark: $.trim($('#fire-remark').val())
+      }
+      if (editingFireId) payload.id = editingFireId
+      var $btn = $(this)
+      $btn.prop('disabled', true)
+      api.fire.save(payload).then(function (res) {
+        window.HL.toast((res && res.message) || '消防设施已保存', 'success')
+        closeModal('fireModal')
+        loadFires()
+      }).catch(function (err) {
+        window.HL.toast(err.message || '保存消防设施失败', 'danger')
+      }).then(function () { $btn.prop('disabled', false) })
+    })
+    $(document).on('click', '[data-del-fire]', function () {
+      var row = findFire($(this).data('del-fire'))
+      if (!row) { window.HL.toast('未找到该消防设施，请刷新列表后重试', 'warning'); return }
+      if (!confirm('确认删除消防设施「' + row.name + '」（' + row.code + '）？\n该设施的检查记录也会一并删除。')) return
+      var $btn = $(this)
+      $btn.prop('disabled', true)
+      api.fire.remove({ id: row.id }).then(function (res) {
+        window.HL.toast(typeof res === 'string' ? res : '消防设施已删除', 'success')
+        loadFires()
+        loadChecks()
+      }).catch(function (err) {
+        window.HL.toast(err.message || '删除消防设施失败', 'danger')
+      }).then(function () { $btn.prop('disabled', false) })
+    })
+
+    // ---------- 登记检查 ----------
+    $(document).on('click', '[data-check-fire]', function () {
+      var row = findFire($(this).data('check-fire'))
+      if (!row) { window.HL.toast('未找到该消防设施，请刷新列表后重试', 'warning'); return }
+      checkingFireId = row.id
+      $('#fc-info').html(
+        '<div class="fw-semibold">' + esc(row.name) + ' <span class="text-secondary">（' + esc(row.code) + '）</span></div>' +
+        '<div class="mt-1">类别：' + esc(row.category || '-') + ' · 位置：' + esc(row.location || '-') + ' · 数量：' + Number(row.quantity || 0) + '</div>' +
+        '<div class="mt-1">有效期至：' + esc(row.expireDate || '-') + ' · 当前状态：' + esc(row.status || '-') + ' · 上次检查：' + (row.lastCheckDate ? esc(row.lastCheckDate) : '未检查') + '</div>'
+      )
+      $('#fc-result-normal').prop('checked', true)
+      $('#fc-remark').val('')
+      openModal('fireCheckModal')
+    })
+    $('#fc-save').on('click', function () {
+      if (!checkingFireId) { window.HL.toast('设施信息已失效，请关闭弹窗重试', 'warning'); return }
+      var result = $('input[name="fc-result"]:checked').val() || '正常'
+      var $btn = $(this)
+      $btn.prop('disabled', true)
+      api.fire.check({
+        facilityId: checkingFireId,
+        result: result,
+        remark: $.trim($('#fc-remark').val())
+      }).then(function (res) {
+        window.HL.toast((res && res.message) || '检查记录已登记', 'success')
+        closeModal('fireCheckModal')
+        loadFires()
+        loadChecks()
+      }).catch(function (err) {
+        window.HL.toast(err.message || '登记检查失败', 'danger')
+      }).then(function () { $btn.prop('disabled', false) })
+    })
+
+    // ---------- 最近检查记录 ----------
+    function loadChecks() {
+      $('#fire-check-list').html(loadingBox('检查记录加载中…'))
+      return api.fire.checks({ limit: 20 }).then(function (list) {
+        renderChecks(list || [])
+      }).catch(function (err) {
+        $('#fire-check-count').text('')
+        $('#fire-check-list').html(errBox('检查记录加载失败：' + (err.message || '未知错误'), 'checks'))
+        window.HL.toast(err.message || '检查记录加载失败', 'danger')
+      })
+    }
+    function renderChecks(list) {
+      $('#fire-check-count').text('最近 ' + list.length + ' 条')
+      if (!list.length) {
+        $('#fire-check-list').html(C.empty('暂无检查记录', '在消防设施台账点击“登记检查”后，记录会显示在这里'))
+        return
+      }
+      var rows = list.map(function (r) {
+        return '<tr>' +
+          '<td class="text-nowrap small">' + esc(fmt.datetime(r.checkTime)) + '</td>' +
+          '<td class="fw-semibold">' + esc(r.facilityName || '-') + '</td>' +
+          '<td class="text-nowrap">' + esc(r.checkerName || '-') + '</td>' +
+          '<td><span class="badge ' + (r.result === '异常' ? 'bg-danger' : 'bg-success') + '">' + esc(r.result || '-') + '</span></td>' +
+          '<td class="small">' + (r.remark ? esc(r.remark) : '<span class="text-secondary">-</span>') + '</td>' +
+          '</tr>'
+      }).join('')
+      $('#fire-check-list').html(
+        '<div class="table-responsive"><table class="table table-hover align-middle mb-0">' +
+        '<thead class="table-light"><tr><th>检查时间</th><th>设施</th><th>检查人</th><th>结果</th><th>备注</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div>'
+      )
+    }
+
+    // ---------- 筛选 / 刷新 / 重试 ----------
+    $('#fire-category, #fire-status').on('change', renderFires)
+    $('#fire-keyword').on('input', window.HL.debounce(renderFires, 300))
+    $('#fire-keyword').on('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); renderFires() } })
+    $('#btn-fire-reset').on('click', function () {
+      $('#fire-category').val('')
+      $('#fire-status').val('')
+      $('#fire-keyword').val('')
+      renderFires()
+    })
+    $('#btn-check-refresh').on('click', loadChecks)
+    $(document).on('click', '[data-retry]', function () {
+      var what = $(this).data('retry')
+      if (what === 'fires' || what === 'stats') loadFires()
+      else if (what === 'checks') loadChecks()
+    })
+
+    // ---------- 初始化 ----------
+    syncCategorySelects()
+    resetFireForm()
+    loadFires()
+    loadChecks()
+  })
+  </script>
+</body>
+</html>

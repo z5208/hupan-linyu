@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>人员档案 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+  <style>
+    .hl-staff-avatar { width: 46px; height: 46px; border-radius: 13px; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; flex: none; }
+    .hl-staff-name { font-weight: 700; }
+    .hl-cert-item { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .hl-profile-head { display: flex; gap: 14px; align-items: center; padding: 4px 0 14px; border-bottom: 1px dashed #e2e8f0; margin-bottom: 14px; }
+    .hl-info-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+    .hl-info-grid > div { background: #f8fafc; border-radius: 10px; padding: 8px 11px; }
+    .hl-info-grid span { display: block; font-size: 11.5px; color: #64748b; }
+    .hl-info-grid b { font-size: 13.5px; }
+    .hl-mini-stat { background: #f8fafc; border-radius: 12px; padding: 10px 12px; text-align: center; border: 1px solid #eef2f7; }
+    .hl-mini-stat .v { font-size: 22px; font-weight: 800; color: #0e7490; line-height: 1.2; }
+    .hl-mini-stat .l { font-size: 12px; color: #64748b; }
+    .hl-cert-table td { vertical-align: middle; }
+    @media (max-width: 767px) { .hl-info-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  </style>
+</head>
+<body data-roles="logistics,sysadmin,dispatcher" data-title="人员档案">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+        <div class="hl-page-head">
+          <div>
+            <h1>人员档案</h1>
+            <div class="sub">维修 · 保安 · 绿化 · 设备 —— 全部岗位人员基础信息、证书与排班一览</div>
+          </div>
+          <div class="actions">
+            <button class="btn btn-sm btn-outline-secondary" id="btn-refresh"><i class="bi bi-arrow-clockwise me-1"></i>刷新</button>
+          </div>
+        </div>
+
+        <div class="row g-3 mb-3" id="staff-stats"></div>
+
+        <div id="cert-alert" class="mb-3"></div>
+
+        <div class="hl-card">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="hl-card-title mb-0"><i class="bi bi-people text-primary"></i>人员列表</div>
+            <div class="small text-secondary" id="staff-count"></div>
+          </div>
+          <div class="hl-toolbar">
+            <select class="form-select form-select-sm" style="width:150px" id="f-post">
+              <option value="">全部岗位</option>
+              <option value="worker">维修人员</option>
+              <option value="security">保安</option>
+              <option value="greening">绿化养护员</option>
+              <option value="equipment">设备管理员</option>
+            </select>
+            <input type="text" class="form-control form-control-sm" style="width:220px" id="f-keyword" placeholder="姓名 / 工号 / 工种 / 电话">
+            <button class="btn btn-sm btn-primary" id="btn-search"><i class="bi bi-search me-1"></i>查询</button>
+            <button class="btn btn-sm btn-outline-secondary" id="btn-reset">重置</button>
+            <span class="ms-auto small text-secondary"><i class="bi bi-info-circle me-1"></i>点击「查看档案」查看证书、排班与工作量</span>
+          </div>
+          <div id="staff-list"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 人员档案详情 Modal -->
+  <div class="modal fade" id="staffModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-person-vcard me-1 text-primary"></i>人员档案</h6>
+          <button class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="staff-detail">
+          <div class="text-center text-secondary py-5"><span class="spinner-border spinner-border-sm me-2"></span>加载中…</div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    var esc = window.HL.escapeHtml
+    var fmt = window.HL.fmt
+    var api = window.HL.api.staff
+    var user = window.HL.currentUser() || {}
+    var canEdit = user.role === 'logistics' || user.role === 'sysadmin'
+    var POST_COLOR = { worker: '#d97706', security: '#0891b2', greening: '#65a30d', equipment: '#b45309' }
+    var listCache = []
+    var current = null
+
+    function postBadge(p, label) {
+      return '<span class="badge rounded-pill" style="background:' + (POST_COLOR[p] || '#64748b') + '">' + esc(label || p) + '</span>'
+    }
+
+    function loadOverview() {
+      api.overview().then(function (o) {
+        $('#staff-stats').html(
+          window.HL.C.statCard({ title: '人员总数', value: o.total, icon: 'bi-people', color: 'stat-card--cyan', extra: '维修 ' + o.workers + ' · 保安 ' + o.security + ' · 绿化 ' + o.greening + ' · 设备 ' + o.equipment }) +
+          window.HL.C.statCard({ title: '维修人员', value: o.workers, icon: 'bi-tools', color: 'stat-card--orange', extra: '今日当班 ' + o.onDutyToday + ' 人' }) +
+          window.HL.C.statCard({ title: '持证总数', value: o.certTotal, icon: 'bi-patch-check', color: 'stat-card--green', extra: '覆盖全部岗位' }) +
+          window.HL.C.statCard({ title: '证书到期提醒', value: o.certExpiring + o.certExpired, icon: 'bi-exclamation-triangle', color: (o.certExpiring + o.certExpired) ? 'stat-card--red' : 'stat-card--slate', extra: '30 天内到期 ' + o.certExpiring + ' · 已过期 ' + o.certExpired })
+        )
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+
+      api.expiring().then(function (list) {
+        if (!list || !list.length) { $('#cert-alert').html(''); return }
+        var chips = list.map(function (c) {
+          var expired = c.expireStatus === 'expired'
+          return '<button type="button" class="btn btn-sm ' + (expired ? 'btn-danger' : 'btn-warning') + ' me-1 mb-1" data-open-staff="' + esc(c.staffType) + '" data-staff-id="' + c.staffId + '">' +
+            '<i class="bi bi-patch-exclamation me-1"></i>' + esc(c.staffName) + ' · ' + esc(c.certName) +
+            (c.daysLeft != null ? (expired ? '（已过期 ' + Math.abs(c.daysLeft) + ' 天）' : '（' + c.daysLeft + ' 天后到期）') : '') + '</button>'
+        }).join('')
+        $('#cert-alert').html('<div class="hl-card mb-0" style="border-left:4px solid #f59e0b"><div class="d-flex align-items-start gap-2 flex-wrap">' +
+          '<div class="fw-bold me-2"><i class="bi bi-shield-exclamation text-warning me-1"></i>证书到期提醒</div><div>' + chips + '</div></div>' +
+          '<div class="small text-secondary mt-1">点击证书可直达对应人员档案；到期前 30 天标黄，已过期标红，请及时安排复审换证。</div></div>')
+      }).catch(function () {})
+    }
+
+    function loadList() {
+      var post = $('#f-post').val()
+      var kw = $('#f-keyword').val().trim()
+      $('#staff-list').html('<div class="text-center text-secondary small py-4"><span class="spinner-border spinner-border-sm me-2"></span>加载中…</div>')
+      api.list({ post: post, keyword: kw }).then(function (list) {
+        listCache = list || []
+        $('#staff-count').text('共 ' + listCache.length + ' 人')
+        if (!listCache.length) { $('#staff-list').html(window.HL.C.empty('没有符合条件的人员', '试试调整岗位或关键字')); return }
+        $('#staff-list').html('<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+          '<th>人员</th><th>岗位</th><th>工种 / 职务</th><th>技能等级</th><th>联系电话</th><th>入职日期</th><th>证书</th><th>工作量</th><th class="text-end">操作</th></tr></thead><tbody>' +
+          listCache.map(function (s) {
+            var certWarn = s.certWarning ? '<span class="text-danger small ms-1"><i class="bi bi-exclamation-triangle-fill"></i> ' + s.certWarning + ' 张到期</span>' : ''
+            var work = s.post === 'worker'
+              ? '在工 <b>' + s.inHand + '</b> 单 · 本月完成 ' + s.doneThisMonth
+              : '<span class="text-secondary">—</span>'
+            return '<tr>' +
+              '<td><div class="d-flex align-items-center gap-2"><span class="hl-staff-avatar" style="background:' + (POST_COLOR[s.post] || '#64748b') + '">' + esc((s.name || '?').slice(0, 1)) + '</span>' +
+                '<div><div class="hl-staff-name">' + esc(s.name) + '</div><div class="small text-secondary">' + esc(s.staffNo || ('#' + s.id)) + '</div></div></div></td>' +
+              '<td>' + postBadge(s.post, s.postLabel) + '</td>' +
+              '<td>' + esc(s.trade || s.jobTitle || '—') + '</td>' +
+              '<td>' + (s.skillLevel ? '<span class="hl-tag">' + esc(s.skillLevel) + '</span>' : '<span class="text-secondary">—</span>') + '</td>' +
+              '<td>' + esc(s.phone || '—') + '</td>' +
+              '<td class="small text-secondary">' + esc(s.hireDate || '—') + '</td>' +
+              '<td><span class="badge bg-light text-dark border">' + (s.certCount || 0) + ' 张</span>' + certWarn + '</td>' +
+              '<td class="small">' + work + '</td>' +
+              '<td class="text-end"><button class="btn btn-sm btn-outline-primary" data-view-staff="' + esc(s.type) + '" data-id="' + s.id + '"><i class="bi bi-person-vcard me-1"></i>查看档案</button></td>' +
+              '</tr>'
+          }).join('') + '</tbody></table></div>')
+      }).catch(function (err) {
+        $('#staff-list').html('<div class="alert alert-danger mb-0">' + esc(err.message) + '</div>')
+      })
+    }
+
+    function certStatusBadge(c) {
+      if (c.expireStatus === 'expired') return '<span class="badge bg-danger">已过期' + (c.daysLeft != null ? ' ' + Math.abs(c.daysLeft) + ' 天' : '') + '</span>'
+      if (c.expireStatus === 'expiring') return '<span class="badge bg-warning text-dark">' + (c.daysLeft != null ? c.daysLeft + ' 天后到期' : '即将到期') + '</span>'
+      return '<span class="badge bg-success">有效</span>'
+    }
+
+    function renderDetail(d) {
+      current = d
+      var p = d.profile || {}
+      var st = d.stats || {}
+      var certs = d.certificates || []
+      var color = POST_COLOR[p.post] || '#0e7490'
+      var statCards = ''
+      if (p.post === 'worker') {
+        statCards = mini('在手工单', st.inHand) + mini('本月完成', st.doneThisMonth) + mini('平均评分', (st.avgScore || 0) + ' ★') + mini('本月排班', st.shiftsThisMonth) + mini('今日班次', st.todayShifts || 0)
+      } else if (p.post === 'security') {
+        statCards = mini('今日排班', st.shiftsToday) + mini('本月排班', st.shiftsThisMonth)
+      } else if (p.post === 'greening') {
+        statCards = mini('待执行任务', st.pendingTasks) + mini('本月完成', st.doneThisMonth)
+      } else if (p.post === 'equipment') {
+        statCards = mini('负责设备', st.equipmentCount) + mini('待处理维保', st.maintenanceOpen)
+      }
+      var schedHtml = ''
+      if (d.schedule && d.schedule.length) {
+        var byDate = {}
+        d.schedule.forEach(function (x) { (byDate[x.date] = byDate[x.date] || []).push(x) })
+        schedHtml = '<div class="hl-card mb-3"><div class="hl-card-title"><i class="bi bi-calendar-week text-primary"></i>近 7 天排班</div><div class="d-flex flex-wrap gap-2">' +
+          Object.keys(byDate).sort().map(function (date) {
+            return '<div class="hl-soft" style="min-width:130px"><div class="small fw-bold mb-1">' + esc(date.slice(5)) + (date === new Date().toISOString().slice(0, 10) ? ' <span class="badge bg-primary">今天</span>' : '') + '</div>' +
+              byDate[date].map(function (x) { return '<div class="small">' + esc(x.shiftLabel) + ' <span class="text-secondary">' + esc(x.shiftTime || '') + '</span>' + (x.post ? ' · ' + esc(x.post) : '') + '</div>' }).join('') + '</div>'
+          }).join('') + '</div></div>'
+      }
+      var worksHtml = ''
+      if (d.works && d.works.length) {
+        if (p.post === 'greening') {
+          worksHtml = '<div class="hl-card mb-3"><div class="hl-card-title"><i class="bi bi-flower1 text-success"></i>负责的养护任务</div><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>任务</th><th>区域</th><th>类型</th><th>计划日期</th><th>状态</th></tr></thead><tbody>' +
+            d.works.map(function (w) {
+              var g = window.HL.DICT.greenStatus[w.status] || { label: w.status, badge: 'bg-secondary' }
+              return '<tr><td>' + esc(w.title) + '</td><td>' + esc(w.areaName || '') + '</td><td>' + esc(w.type || '') + '</td><td>' + esc(w.planDate || '') + '</td><td><span class="badge ' + g.badge + '">' + g.label + '</span></td></tr>'
+            }).join('') + '</tbody></table></div></div>'
+        } else if (p.post === 'equipment') {
+          worksHtml = '<div class="hl-card mb-3"><div class="hl-card-title"><i class="bi bi-cpu text-primary"></i>负责的设备</div><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>设备编号</th><th>名称</th><th>类别</th><th>位置</th><th>状态</th></tr></thead><tbody>' +
+            d.works.map(function (w) {
+              var g = window.HL.DICT.equipStatus[w.status] || { label: w.status, badge: 'bg-secondary' }
+              return '<tr><td>' + esc(w.code) + '</td><td>' + esc(w.name) + '</td><td>' + esc((window.HL.DICT.equipCategory || {})[w.category] || w.category) + '</td><td>' + esc(w.location || '') + '</td><td><span class="badge ' + g.badge + '">' + g.label + '</span></td></tr>'
+            }).join('') + '</tbody></table></div></div>'
+        }
+      }
+
+      var certRows = certs.length ? certs.map(function (c) {
+        return '<tr><td class="fw-bold">' + esc(c.certName) + '</td><td class="small">' + esc(c.certNo || '—') + '</td><td class="small">' + esc(c.issuer || '—') + '</td><td class="small">' + esc(c.issueDate || '—') + '</td><td class="small">' + esc(c.expireDate || '—') + '</td><td>' + certStatusBadge(c) + '</td>' +
+          (canEdit ? '<td class="text-end"><button class="btn btn-sm btn-outline-danger" data-del-cert="' + c.id + '"><i class="bi bi-trash"></i></button></td>' : '') + '</tr>'
+      }).join('') : '<tr><td colspan="' + (canEdit ? 7 : 6) + '" class="text-center text-secondary py-3">暂无证书记录</td></tr>'
+
+      var certForm = canEdit ? '<div class="hl-soft mt-2" id="cert-form" style="display:none">' +
+        '<div class="row g-2">' +
+        '<div class="col-md-4"><label class="form-label">证书名称 *</label><input class="form-control form-control-sm" id="cf-name" placeholder="如：低压电工证"></div>' +
+        '<div class="col-md-4"><label class="form-label">证书编号</label><input class="form-control form-control-sm" id="cf-no"></div>' +
+        '<div class="col-md-4"><label class="form-label">发证机构</label><input class="form-control form-control-sm" id="cf-issuer"></div>' +
+        '<div class="col-md-4"><label class="form-label">发证日期</label><input type="date" class="form-control form-control-sm" id="cf-issue"></div>' +
+        '<div class="col-md-4"><label class="form-label">有效期至</label><input type="date" class="form-control form-control-sm" id="cf-expire"></div>' +
+        '<div class="col-md-4 d-flex align-items-end"><button class="btn btn-sm btn-primary me-2" id="cf-save"><i class="bi bi-check2 me-1"></i>保存证书</button><button class="btn btn-sm btn-outline-secondary" id="cf-cancel">取消</button></div>' +
+        '</div></div>' : ''
+
+      $('#staff-detail').html(
+        '<div class="hl-profile-head">' +
+        '<span class="hl-staff-avatar" style="background:' + color + ';width:56px;height:56px;font-size:22px">' + esc((p.name || '?').slice(0, 1)) + '</span>' +
+        '<div><div class="d-flex align-items-center gap-2 flex-wrap"><span style="font-size:20px;font-weight:800">' + esc(p.name) + '</span>' +
+        postBadge(p.post, p.postLabel) + '<span class="badge ' + (p.status === 1 ? 'bg-success' : 'bg-secondary') + '">' + (p.status === 1 ? '在岗' : '休假') + '</span></div>' +
+        '<div class="small text-secondary mt-1">' + esc(p.staffNo || ('#' + p.id)) + ' · 入职 ' + esc(p.hireDate || '—') + '</div></div></div>' +
+        '<div class="hl-info-grid mb-3">' +
+        '<div><span>姓名</span><b>' + esc(p.name) + '</b></div>' +
+        '<div><span>工号</span><b>' + esc(p.staffNo || '—') + '</b></div>' +
+        '<div><span>岗位</span><b>' + esc(p.postLabel || p.post) + '</b></div>' +
+        '<div><span>工种 / 职务</span><b>' + esc(p.trade || p.jobTitle || '—') + '</b></div>' +
+        '<div><span>技能等级</span><b>' + esc(p.skillLevel || '—') + '</b></div>' +
+        '<div><span>联系电话</span><b>' + esc(p.phone || '—') + '</b></div>' +
+        '<div><span>入职日期</span><b>' + esc(p.hireDate || '—') + '</b></div>' +
+        '<div><span>证件号后四位</span><b>' + (p.idLast4 ? '**** ' + esc(p.idLast4) : '—') + '</b></div>' +
+        '<div><span>紧急联系人</span><b>' + esc(p.emergencyContact || '—') + '</b></div>' +
+        '</div>' +
+        (statCards ? '<div class="row g-2 mb-3">' + statCards + '</div>' : '') +
+        '<div class="hl-card mb-3"><div class="d-flex justify-content-between align-items-center mb-2">' +
+        '<div class="hl-card-title mb-0"><i class="bi bi-patch-check text-success"></i>证书（' + certs.length + '）' +
+        (st.certExpiring ? ' <span class="badge bg-warning text-dark">' + st.certExpiring + ' 张即将到期</span>' : '') +
+        (st.certExpired ? ' <span class="badge bg-danger">' + st.certExpired + ' 张已过期</span>' : '') + '</div>' +
+        (canEdit ? '<button class="btn btn-sm btn-outline-primary" id="btn-add-cert"><i class="bi bi-plus-lg me-1"></i>新增证书</button>' : '') + '</div>' +
+        '<div class="table-responsive"><table class="table table-sm hl-cert-table mb-0"><thead><tr><th>证书名称</th><th>编号</th><th>发证机构</th><th>发证日期</th><th>有效期至</th><th>状态</th>' + (canEdit ? '<th></th>' : '') + '</tr></thead><tbody>' + certRows + '</tbody></table></div>' +
+        certForm + '</div>' +
+        schedHtml + worksHtml +
+        '<div class="small text-secondary"><i class="bi bi-shield-lock me-1"></i>证件号仅展示后四位；档案修改需由后勤管理员在业主/人员档案中操作。</div>'
+      )
+    }
+
+    function mini(label, value) {
+      return '<div class="col-6 col-md"><div class="hl-mini-stat"><div class="v">' + esc(String(value == null ? '-' : value)) + '</div><div class="l">' + esc(label) + '</div></div></div>'
+    }
+
+    function openStaff(type, id) {
+      $('#staff-detail').html('<div class="text-center text-secondary py-5"><span class="spinner-border spinner-border-sm me-2"></span>加载中…</div>')
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('staffModal')).show()
+      api.detail({ type: type, id: id }).then(function (d) {
+        renderDetail(d)
+      }).catch(function (err) {
+        $('#staff-detail').html('<div class="alert alert-danger mb-0">' + esc(err.message) + '</div>')
+      })
+    }
+
+    $(document).on('click', '[data-view-staff], [data-open-staff]', function () {
+      var t = $(this).attr('data-view-staff') || $(this).attr('data-open-staff')
+      var id = Number($(this).attr('data-id') || $(this).attr('data-staff-id'))
+      openStaff(t, id)
+    })
+
+    $(document).on('click', '#btn-add-cert', function () { $('#cert-form').slideToggle(120) })
+    $(document).on('click', '#cf-cancel', function () { $('#cert-form').slideUp(120) })
+    $(document).on('click', '#cf-save', function () {
+      if (!current) return
+      var name = $('#cf-name').val().trim()
+      if (!name) { window.HL.toast('请填写证书名称', 'warning'); return }
+      var p = current.profile || {}
+      api.saveCert({
+        type: p.post, staffId: p.id, certName: name, certNo: $('#cf-no').val().trim(),
+        issuer: $('#cf-issuer').val().trim(), issueDate: $('#cf-issue').val(), expireDate: $('#cf-expire').val()
+      }).then(function (r) {
+        window.HL.toast(r.message || '证书已保存', 'success')
+        openStaff(p.post, p.id); loadList(); loadOverview()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+    $(document).on('click', '[data-del-cert]', function () {
+      var id = Number($(this).data('del-cert'))
+      if (!window.confirm('确认删除该证书记录？')) return
+      if (!current) return
+      var p = current.profile || {}
+      api.deleteCert({ id: id }).then(function () {
+        window.HL.toast('证书已删除', 'success')
+        openStaff(p.post, p.id); loadList(); loadOverview()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+
+    $('#btn-search').on('click', loadList)
+    $('#f-keyword').on('keydown', function (e) { if (e.key === 'Enter') loadList() })
+    $('#f-post').on('change', loadList)
+    $('#btn-reset').on('click', function () { $('#f-post').val(''); $('#f-keyword').val(''); loadList() })
+    $('#btn-refresh').on('click', function () { loadList(); loadOverview() })
+
+    loadOverview()
+    loadList()
+    // 支持从派单弹窗等入口直接打开某人的档案：staff.html?type=worker&id=1
+    var qp = new URLSearchParams(location.search)
+    if (qp.get('type') && qp.get('id')) {
+      setTimeout(function () { openStaff(qp.get('type'), Number(qp.get('id'))) }, 400)
+    }
+  })
+  </script>
+</body>
+</html>

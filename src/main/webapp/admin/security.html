@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>保安管理 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+  <style>
+    .sec-ellipsis { max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sec-shift-cell { min-width: 150px; }
+    .sec-actions { white-space: nowrap; }
+    .sec-kv { font-size: 12px; color: #64748b; }
+  </style>
+</head>
+<body data-roles="logistics,sysadmin" data-title="保安管理">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <div class="row g-3 mb-2" id="sec-stats"></div>
+
+        <div class="hl-card">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="hl-card-title mb-0"><i class="bi bi-shield-shaded text-primary"></i>安保工作台账</div>
+            <div class="small text-secondary"><i class="bi bi-info-circle me-1"></i>排班与点位维护仅后勤管理员 / 系统管理员可操作</div>
+          </div>
+
+          <ul class="nav nav-tabs mb-3" id="sec-tabs">
+            <li class="nav-item"><button type="button" class="nav-link active" data-tab="shift"><i class="bi bi-calendar-week me-1"></i>保安排班</button></li>
+            <li class="nav-item"><button type="button" class="nav-link" data-tab="pshift"><i class="bi bi-signpost-2 me-1"></i>巡逻排班</button></li>
+            <li class="nav-item"><button type="button" class="nav-link" data-tab="points"><i class="bi bi-geo-alt me-1"></i>巡逻点位</button></li>
+            <li class="nav-item"><button type="button" class="nav-link" data-tab="patrols"><i class="bi bi-shield-check me-1"></i>巡逻记录</button></li>
+            <li class="nav-item"><button type="button" class="nav-link" data-tab="visitors"><i class="bi bi-person-vcard me-1"></i>访客台账</button></li>
+            <li class="nav-item"><button type="button" class="nav-link" data-tab="events"><i class="bi bi-exclamation-octagon me-1"></i>事件台账</button></li>
+          </ul>
+
+          <!-- ① 保安排班 -->
+          <div id="tab-shift">
+            <div class="hl-toolbar">
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-prev"><i class="bi bi-chevron-left"></i> 上一周</button>
+              <span class="fw-bold" id="shift-week-label"></span>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-next">下一周 <i class="bi bi-chevron-right"></i></button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="shift-this-week"><i class="bi bi-calendar-event me-1"></i>回到本周</button>
+              <button type="button" class="btn btn-sm btn-primary ms-auto" id="btn-add-shift"><i class="bi bi-plus-lg me-1"></i>新增排班</button>
+            </div>
+            <div class="alert alert-light border small py-2 mb-3">
+              <i class="bi bi-lightbulb me-1 text-warning"></i>本周为周一至周日；早班 08:00-16:00 · 晚班 16:00-00:00 · 夜班 00:00-08:00。同一天同一班次可安排多人。
+            </div>
+            <div id="shift-grid"></div>
+          </div>
+
+          <!-- ② 巡逻人员排班（v8） -->
+          <div id="tab-pshift" style="display:none">
+            <div class="hl-toolbar">
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="pshift-prev"><i class="bi bi-chevron-left"></i> 上一周</button>
+              <span class="fw-bold" id="pshift-week-label"></span>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="pshift-next">下一周 <i class="bi bi-chevron-right"></i></button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="pshift-this-week"><i class="bi bi-calendar-event me-1"></i>回到本周</button>
+              <button type="button" class="btn btn-sm btn-primary ms-auto" id="btn-add-pshift"><i class="bi bi-plus-lg me-1"></i>新增巡逻排班</button>
+            </div>
+            <div class="alert alert-light border small py-2 mb-3">
+              <i class="bi bi-lightbulb me-1 text-warning"></i>按「日期 × 班次 × 巡逻区域」指派巡逻人员：<b>A区</b>（南门 · 1号楼大厅 · 配电房 · 消防泵房）、<b>B区</b>（地下车库入口 · 中心花园）、<b>C区</b>（北门 · 东侧围墙）、<b>全区</b>。
+              当班巡逻人员在门岗工作台会看到本人巡逻任务，并可优先选择所负责区域的巡逻点位打卡。
+            </div>
+            <div id="pshift-grid"></div>
+          </div>
+
+          <!-- ② 巡逻点位 -->
+          <div id="tab-points" style="display:none">
+            <div class="hl-toolbar">
+              <span class="small text-secondary"><i class="bi bi-signpost-split me-1"></i>点位按排序号升序展示，禁用点位不会出现在门岗工作台打卡下拉中</span>
+              <button type="button" class="btn btn-sm btn-primary ms-auto" id="btn-add-point"><i class="bi bi-plus-lg me-1"></i>新增点位</button>
+            </div>
+            <div id="point-list"></div>
+          </div>
+
+          <!-- ③ 巡逻记录 -->
+          <div id="tab-patrols" style="display:none">
+            <div class="hl-toolbar">
+              <input type="date" class="form-control form-control-sm" style="width:155px" id="pat-date" aria-label="巡逻日期">
+              <select class="form-select form-select-sm" style="width:130px" id="pat-status" aria-label="巡逻结果">
+                <option value="">全部结果</option><option value="正常">正常</option><option value="异常">异常</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="pat-reset"><i class="bi bi-arrow-counterclockwise me-1"></i>重置筛选</button>
+              <span class="small text-secondary ms-auto">最近 50 条 · 异常记录整行标红</span>
+            </div>
+            <div id="patrol-list"></div>
+          </div>
+
+          <!-- ④ 访客台账 -->
+          <div id="tab-visitors" style="display:none">
+            <div class="hl-toolbar">
+              <select class="form-select form-select-sm" style="width:125px" id="vis-status" aria-label="访客状态">
+                <option value="">全部状态</option><option value="在访">在访</option><option value="已离开">已离开</option><option value="已婉拒">已婉拒</option>
+              </select>
+              <input type="text" class="form-control form-control-sm" style="width:260px" id="vis-keyword" placeholder="搜索访客 / 电话 / 事由 / 业主 / 房号 / 车牌" autocomplete="off">
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="vis-reset"><i class="bi bi-arrow-counterclockwise me-1"></i>重置筛选</button>
+              <button type="button" class="btn btn-sm btn-primary ms-auto" id="btn-add-visitor"><i class="bi bi-person-plus me-1"></i>访客登记</button>
+            </div>
+            <div id="visitor-list"></div>
+          </div>
+
+          <!-- ⑤ 事件台账 -->
+          <div id="tab-events" style="display:none">
+            <div class="hl-toolbar">
+              <select class="form-select form-select-sm" style="width:120px" id="ev-status" aria-label="事件状态">
+                <option value="">全部状态</option><option value="0">待处理</option><option value="1">处理中</option><option value="2">已处置</option>
+              </select>
+              <select class="form-select form-select-sm" style="width:115px" id="ev-level" aria-label="事件等级">
+                <option value="">全部等级</option><option value="一般">一般</option><option value="紧急">紧急</option>
+              </select>
+              <input type="text" class="form-control form-control-sm" style="width:230px" id="ev-keyword" placeholder="搜索标题 / 类型 / 位置 / 描述" autocomplete="off">
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="ev-reset"><i class="bi bi-arrow-counterclockwise me-1"></i>重置筛选</button>
+              <button type="button" class="btn btn-sm btn-primary ms-auto" id="btn-add-event"><i class="bi bi-plus-lg me-1"></i>上报事件</button>
+            </div>
+            <div id="event-list"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 新增巡逻排班 Modal -->
+  <div class="modal fade" id="pshiftModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-signpost-2 me-1 text-primary"></i>新增巡逻排班</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="ps-date">巡逻日期 <span class="text-danger">*</span></label>
+              <input type="date" class="form-control" id="ps-date">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="ps-shift">班次 <span class="text-danger">*</span></label>
+              <select class="form-select" id="ps-shift">
+                <option value="MORNING">早班（08:00-16:00）</option>
+                <option value="EVENING">晚班（16:00-00:00）</option>
+                <option value="NIGHT">夜班（00:00-08:00）</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="ps-staff">巡逻保安 <span class="text-danger">*</span></label>
+              <select class="form-select" id="ps-staff"></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="ps-area">巡逻区域 <span class="text-danger">*</span></label>
+              <select class="form-select" id="ps-area">
+                <option value="A区">A区（南门 · 1号楼大厅 · 配电房 · 消防泵房）</option>
+                <option value="B区">B区（地下车库入口 · 中心花园）</option>
+                <option value="C区">C区（北门 · 东侧围墙）</option>
+                <option value="全区">全区（全部巡逻点位）</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="ps-note">备注</label>
+              <input type="text" class="form-control" id="ps-note" maxlength="200" placeholder="如：重点巡查消防通道 / 夜间加强车库巡查">
+            </div>
+            <div class="col-12">
+              <div class="alert alert-light border small mb-0"><i class="bi bi-info-circle me-1"></i>同一名保安同一日期同一班次只能安排一条巡逻任务；巡逻区域可按需错开覆盖。保安人员来自人员档案（保安岗位）。</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="ps-save">保存巡逻排班</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新增排班 Modal -->
+  <div class="modal fade" id="shiftModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-calendar-plus me-1 text-primary"></i>新增排班</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="shift-date">排班日期 <span class="text-danger">*</span></label>
+              <input type="date" class="form-control" id="shift-date">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="shift-shift">班次 <span class="text-danger">*</span></label>
+              <select class="form-select" id="shift-shift">
+                <option value="MORNING">早班（08:00-16:00）</option>
+                <option value="EVENING">晚班（16:00-00:00）</option>
+                <option value="NIGHT">夜班（00:00-08:00）</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="shift-staff">值班保安 <span class="text-danger">*</span></label>
+              <select class="form-select" id="shift-staff"></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="shift-post">值班岗位</label>
+              <input type="text" class="form-control" id="shift-post" list="shift-post-list" placeholder="如：南门岗 / 监控中心" maxlength="50">
+              <datalist id="shift-post-list">
+                <option value="南门岗"></option><option value="北门岗"></option><option value="监控中心"></option><option value="巡逻岗"></option><option value="门岗"></option>
+              </datalist>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="shift-phone">联系电话</label>
+              <input type="text" class="form-control" id="shift-phone" maxlength="20" placeholder="选择保安后自动带出">
+            </div>
+            <div class="col-12">
+              <div class="alert alert-light border small mb-0"><i class="bi bi-info-circle me-1"></i>保安人员来自人员档案（保安岗位）；如列表缺少人员，请先到“人员档案”维护。</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="shift-save">保存排班</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 巡逻点位 Modal -->
+  <div class="modal fade" id="pointModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title" id="point-modal-title"><i class="bi bi-geo-alt me-1 text-primary"></i>新增巡逻点</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="point-id">
+          <div class="row g-3">
+            <div class="col-md-7">
+              <label class="form-label" for="point-name">点位名称 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="point-name" maxlength="60" placeholder="如：南门门岗">
+            </div>
+            <div class="col-md-5">
+              <label class="form-label" for="point-area">所属区域</label>
+              <input type="text" class="form-control" id="point-area" maxlength="30" placeholder="如：A区">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="point-location">具体位置</label>
+              <input type="text" class="form-control" id="point-location" maxlength="120" placeholder="如：南门出入口">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="point-sort">排序号</label>
+              <input type="number" class="form-control" id="point-sort" min="0" max="9999" step="1" value="0">
+              <div class="form-text">数字越小越靠前</div>
+            </div>
+            <div class="col-md-6 d-flex align-items-center">
+              <div class="form-check form-switch mt-3">
+                <input class="form-check-input" type="checkbox" role="switch" id="point-enabled" checked>
+                <label class="form-check-label" for="point-enabled">启用该巡逻点</label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="point-save">保存点位</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 访客登记 Modal -->
+  <div class="modal fade" id="visitorModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-person-plus me-1 text-primary"></i>访客登记</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="vis-name">访客姓名 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="vis-name" maxlength="50" placeholder="请输入访客姓名">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="vis-phone">联系电话 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="vis-phone" maxlength="20" placeholder="用于回访核实">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="vis-reason">来访事由 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="vis-reason" maxlength="100" placeholder="如：探访亲友 / 家政保洁 / 快递配送">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="vis-owner">受访业主 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="vis-owner" maxlength="50" placeholder="请输入受访业主姓名">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="vis-room">受访房号 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="vis-room" maxlength="60" placeholder="如：2栋3单元1202">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="vis-plate">车牌号</label>
+              <input type="text" class="form-control" id="vis-plate" maxlength="20" placeholder="如：赣G·8K521（无车可留空）">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="vis-remark">备注</label>
+              <input type="text" class="form-control" id="vis-remark" maxlength="200" placeholder="如：携带工具箱 / 由业主确认后放行">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="visitor-save">确认登记</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 事件上报 Modal -->
+  <div class="modal fade" id="eventModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-megaphone me-1 text-primary"></i>上报事件</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-8">
+              <label class="form-label" for="ev-title">事件标题 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="ev-title" maxlength="100" placeholder="简要概括事件，如：北门道闸杆被撞弯">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="ev-type">事件类型</label>
+              <select class="form-select" id="ev-type">
+                <option value="纠纷">纠纷</option><option value="可疑人员">可疑人员</option><option value="车辆">车辆</option>
+                <option value="设施">设施</option><option value="火情">火情</option><option value="其他">其他</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="ev-level-new">事件等级</label>
+              <select class="form-select" id="ev-level-new">
+                <option value="一般">一般</option><option value="紧急">紧急</option>
+              </select>
+            </div>
+            <div class="col-md-8">
+              <label class="form-label" for="ev-location">事发位置 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="ev-location" maxlength="120" placeholder="如：地下车库A区 / 1号楼大厅">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="ev-desc">事件描述 <span class="text-danger">*</span></label>
+              <textarea class="form-control" id="ev-desc" rows="3" maxlength="500" placeholder="请描述现场情况、已采取的措施及需要支援的事项"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="event-save">提交事件</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 事件处置 Modal -->
+  <div class="modal fade" id="handleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-tools me-1 text-primary"></i>处置事件</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="handle-id">
+          <div id="handle-info" class="alert alert-light border small mb-3"></div>
+          <div class="mb-3" id="handle-status-wrap">
+            <label class="form-label d-block">处置方式</label>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="handle-status" id="hs-1" value="1">
+              <label class="form-check-label" for="hs-1">标记处理中</label>
+            </div>
+            <div class="form-check form-check-inline">
+              <input class="form-check-input" type="radio" name="handle-status" id="hs-2" value="2" checked>
+              <label class="form-check-label" for="hs-2">直接处置完成</label>
+            </div>
+          </div>
+          <label class="form-label" for="handle-result">处置结果 <span class="text-danger" id="handle-result-star">*</span></label>
+          <textarea class="form-control" id="handle-result" rows="3" maxlength="300" placeholder="请填写处置结果（如：已联系车主挪车，现场恢复畅通）"></textarea>
+          <div class="form-text" id="handle-result-hint">选择“直接处置完成”时必须填写处置结果。</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="handle-save">提交处置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    'use strict'
+    var C = window.HL.C, esc = window.HL.escapeHtml, fmt = window.HL.fmt, D = window.HL.DICT
+    var api = window.HL.api.security
+    var toast = window.HL.toast
+    var SHIFT_KEYS = ['MORNING', 'EVENING', 'NIGHT']
+    var SHIFT_COLORS = { MORNING: '#0e7490', EVENING: '#d97706', NIGHT: '#475569' }
+
+    var state = {
+      staff: [],
+      points: [],
+      shifts: [],
+      pShifts: [],
+      visitors: [],
+      events: [],
+      weekStart: mondayOf(new Date()),
+      pWeekStart: mondayOf(new Date()),
+      handleCanChoose: false,
+      seq: { overview: 0, shift: 0, pshift: 0, patrol: 0, visitor: 0, event: 0 }
+    }
+
+    function pad(n) { return String(n).padStart(2, '0') }
+    function dstr(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) }
+    function parseYmd(s) {
+      var p = String(s || '').split('-')
+      return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]))
+    }
+    function addDays(d, n) { var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x }
+    function mondayOf(d) {
+      var x = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+      var day = x.getDay() || 7
+      x.setDate(x.getDate() - day + 1)
+      return x
+    }
+    function todayStr() { return dstr(new Date()) }
+    function weekLabel(d) { return ['日', '一', '二', '三', '四', '五', '六'][d.getDay()] }
+    function valueText(v) { return v === null || v === undefined ? '' : String(v) }
+
+    function modalEl(id) { return document.getElementById(id) }
+    function showModal(id) { bootstrap.Modal.getOrCreateInstance(modalEl(id)).show() }
+    function hideModal(id) {
+      var el = modalEl(id)
+      if (!el) return
+      var m = bootstrap.Modal.getInstance(el)
+      if (m) m.hide()
+    }
+    function findById(list, id) {
+      for (var i = 0; i < list.length; i++) { if (Number(list[i].id) === Number(id)) return list[i] }
+      return null
+    }
+
+    /** 按钮防重复点击 + 统一错误 toast；成功后在任务内部刷新数据。 */
+    function withBusy($btn, task, loadingText) {
+      if ($btn.data('busy')) return Promise.resolve()
+      var oldHtml = $btn.html()
+      $btn.data('busy', true).prop('disabled', true)
+        .html('<span class="spinner-border spinner-border-sm me-1"></span>' + esc(loadingText || '处理中…'))
+      return Promise.resolve().then(task).catch(function (err) {
+        toast((err && err.message) || '操作失败，请稍后重试', 'danger')
+      }).then(function () {
+        $btn.data('busy', false).prop('disabled', false)
+        if ($btn.closest('body').length) $btn.html(oldHtml)
+      })
+    }
+
+    function failLoad(err, $target, retryKey) {
+      var msg = (err && err.message) || '加载失败，请稍后重试'
+      toast(msg, 'danger')
+      if ($target && $target.length) {
+        $target.html('<div class="alert alert-light border text-center text-danger mb-0 py-4"><i class="bi bi-cloud-slash me-1"></i>' +
+          esc(msg) + ' <button type="button" class="btn btn-sm btn-outline-primary ms-2" data-retry="' + esc(retryKey || 'all') + '">重新加载</button></div>')
+      }
+    }
+
+    function loadingHtml(text) {
+      return '<div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-1"></span>' + esc(text || '加载中…') + '</div>'
+    }
+
+    // ==================== 统计 ====================
+    function loadOverview() {
+      var seq = ++state.seq.overview
+      return api.overview().then(function (d) {
+        if (seq !== state.seq.overview) return
+        d = d || {}
+        $('#sec-stats').html(
+          '<div class="col-6 col-md-4 col-xxl-2">' + C.statCard({ title: '今日排班', value: Number(d.todayShifts || 0), icon: 'bi-calendar2-check', color: 'stat-card--cyan', extra: '今日在岗班次' }) + '</div>' +
+          '<div class="col-6 col-md-4 col-xxl-2">' + C.statCard({ title: '今日访客', value: Number(d.visitorsToday || 0), icon: 'bi-person-plus', color: 'stat-card--purple', extra: '今日登记人次' }) + '</div>' +
+          '<div class="col-6 col-md-4 col-xxl-2">' + C.statCard({ title: '当前在访', value: Number(d.visitorsIn || 0), icon: 'bi-people', color: 'stat-card--orange', extra: '尚未离开的访客' }) + '</div>' +
+          '<div class="col-6 col-md-4 col-xxl-2">' + C.statCard({ title: '待处理事件', value: Number(d.eventsPending || 0), icon: 'bi-exclamation-octagon', color: 'stat-card--red', extra: '等待受理处置' }) + '</div>' +
+          '<div class="col-6 col-md-4 col-xxl-2">' + C.statCard({ title: '今日巡逻', value: Number(d.patrolsToday || 0), icon: 'bi-shield-check', color: 'stat-card--green', extra: '今日巡逻打卡数' }) + '</div>' +
+          '<div class="col-6 col-md-4 col-xxl-2">' + C.statCard({ title: '巡逻异常', value: Number(d.patrolAbnormal || 0), icon: 'bi-exclamation-triangle', color: 'stat-card--slate', extra: '今日异常记录' }) + '</div>'
+        )
+      }).catch(function (err) {
+        if (seq !== state.seq.overview) return
+        failLoad(err, $('#sec-stats'), 'overview')
+      })
+    }
+
+    // ==================== 保安排班 ====================
+    function loadStaff() {
+      return api.staffList({ post: 'security' }).then(function (list) {
+        state.staff = list || []
+        renderStaffOptions()
+        return state.staff
+      }).catch(function (err) {
+        toast((err && err.message) || '保安人员加载失败', 'danger')
+        return []
+      })
+    }
+
+    function renderStaffOptions() {
+      var html = state.staff.map(function (s) {
+        var extra = (s.jobTitle ? ' · ' + s.jobTitle : '') + (Number(s.status) === 0 ? '（休假）' : '')
+        return '<option value="' + s.id + '">' + esc(s.name + extra) + '</option>'
+      }).join('')
+      $('#shift-staff').html(html || '<option value="">（暂无可选保安）</option>')
+    }
+
+    function syncStaffPhone() {
+      var s = findById(state.staff, $('#shift-staff').val())
+      $('#shift-phone').val(s ? (s.phone || '') : '')
+    }
+
+    function openShiftModal() {
+      var today = todayStr()
+      var start = dstr(state.weekStart), end = dstr(addDays(state.weekStart, 6))
+      $('#shift-date').val(today >= start && today <= end ? today : start)
+      $('#shift-shift').val('MORNING')
+      $('#shift-post').val('门岗')
+      if (state.staff.length) $('#shift-staff').val(String(state.staff[0].id))
+      syncStaffPhone()
+      showModal('shiftModal')
+    }
+
+    function loadShifts() {
+      var seq = ++state.seq.shift
+      var start = state.weekStart, end = addDays(start, 6)
+      $('#shift-week-label').text(dstr(start) + ' ~ ' + dstr(end))
+      $('#shift-grid').html(loadingHtml('加载排班中…'))
+      return api.shift.list({ startDate: dstr(start), endDate: dstr(end) }).then(function (list) {
+        if (seq !== state.seq.shift) return
+        state.shifts = list || []
+        renderShiftGrid()
+      }).catch(function (err) {
+        if (seq !== state.seq.shift) return
+        failLoad(err, $('#shift-grid'), 'shift')
+      })
+    }
+
+    function renderShiftGrid() {
+      var today = todayStr()
+      var html = '<div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr>' +
+        '<th style="width:150px">日期</th>' +
+        SHIFT_KEYS.map(function (sk) {
+          var sf = D.shifts[sk] || { label: sk, time: '' }
+          return '<th>' + esc(sf.label) + '<div class="small fw-normal text-secondary">' + esc(sf.time) + '</div></th>'
+        }).join('') + '</tr></thead><tbody>'
+      for (var i = 0; i < 7; i++) {
+        var d = addDays(state.weekStart, i)
+        var ds = dstr(d)
+        var isToday = ds === today
+        html += '<tr><td><div class="fw-bold">' + ds + (isToday ? ' <span class="badge bg-primary ms-1">今天</span>' : '') + '</div>' +
+          '<div class="small text-secondary">周' + weekLabel(d) + '</div></td>'
+        SHIFT_KEYS.forEach(function (sk) {
+          var cell = state.shifts.filter(function (s) { return s.date === ds && s.shift === sk })
+          var inner = cell.map(function (s) {
+            return '<div class="d-flex flex-wrap align-items-center gap-1 mb-1">' +
+              '<span class="badge" style="background:' + SHIFT_COLORS[sk] + '">' + esc(s.staffName) + '</span>' +
+              '<span class="small text-secondary">' + esc(s.post || '') + '</span>' +
+              '<button type="button" class="btn btn-link btn-sm text-danger p-0" data-del-shift="' + s.id + '" title="删除该排班" aria-label="删除排班"><i class="bi bi-x-circle"></i></button>' +
+              '</div>'
+          }).join('')
+          html += '<td class="sec-shift-cell">' + (inner || '<span class="small text-secondary">未排班</span>') + '</td>'
+        })
+        html += '</tr>'
+      }
+      html += '</tbody></table></div>'
+      $('#shift-grid').html(html)
+    }
+
+    $('#shift-prev').on('click', function () {
+      state.weekStart = addDays(state.weekStart, -7)
+      loadShifts()
+    })
+    $('#shift-next').on('click', function () {
+      state.weekStart = addDays(state.weekStart, 7)
+      loadShifts()
+    })
+    $('#shift-this-week').on('click', function () {
+      state.weekStart = mondayOf(new Date())
+      loadShifts()
+    })
+    $('#btn-add-shift').on('click', function () {
+      if (state.staff.length) { openShiftModal(); return }
+      loadStaff().then(function () { openShiftModal() })
+    })
+    $('#shift-staff').on('change', syncStaffPhone)
+    $('#shift-save').on('click', function () {
+      var staffId = Number($('#shift-staff').val())
+      var date = $('#shift-date').val()
+      var shift = $('#shift-shift').val()
+      var post = $('#shift-post').val().trim()
+      var phone = $('#shift-phone').val().trim()
+      if (!date || !shift || !staffId) {
+        toast('请选择排班日期、班次和值班保安', 'warning')
+        return
+      }
+      var staff = findById(state.staff, staffId)
+      var payload = {
+        date: date, shift: shift, staffId: staffId,
+        staffName: staff ? staff.name : '', post: post || '门岗', phone: phone
+      }
+      withBusy($(this), function () {
+        return api.shift.save(payload).then(function () {
+          toast('排班已保存', 'success')
+          hideModal('shiftModal')
+          state.weekStart = mondayOf(parseYmd(date))
+          loadOverview(); loadShifts()
+        })
+      }, '保存中…')
+    })
+
+    $(document).on('click', '[data-del-shift]', function () {
+      var id = Number($(this).data('del-shift'))
+      if (!confirm('确认删除该排班？')) return
+      withBusy($(this), function () {
+        return api.shift.remove({ id: id }).then(function () {
+          toast('排班已删除', 'success')
+          loadOverview(); loadShifts()
+        })
+      })
+    })
+
+    // ==================== 巡逻人员排班（v8） ====================
+    var AREA_COLORS = { 'A区': '#0e7490', 'B区': '#d97706', 'C区': '#7c3aed', '全区': '#475569' }
+
+    function pshiftStaffOptions() {
+      var html = state.staff.map(function (s) {
+        var extra = (s.jobTitle ? ' · ' + s.jobTitle : '') + (Number(s.status) === 0 ? '（休假）' : '')
+        return '<option value="' + s.id + '">' + esc(s.name + extra) + '</option>'
+      }).join('')
+      $('#ps-staff').html(html || '<option value="">（暂无可选保安）</option>')
+    }
+
+    function openPatrolShiftModal() {
+      var today = todayStr()
+      var start = dstr(state.pWeekStart), end = dstr(addDays(state.pWeekStart, 6))
+      $('#ps-date').val(today >= start && today <= end ? today : start)
+      $('#ps-shift').val('MORNING')
+      $('#ps-area').val('A区')
+      $('#ps-note').val('')
+      pshiftStaffOptions()
+      if (state.staff.length) $('#ps-staff').val(String(state.staff[0].id))
+      showModal('pshiftModal')
+    }
+
+    function loadPatrolShifts() {
+      var seq = ++state.seq.pshift
+      var start = state.pWeekStart, end = addDays(start, 6)
+      $('#pshift-week-label').text(dstr(start) + ' ~ ' + dstr(end))
+      $('#pshift-grid').html(loadingHtml('加载巡逻排班中…'))
+      return api.patrolShift.list({ startDate: dstr(start), endDate: dstr(end) }).then(function (list) {
+        if (seq !== state.seq.pshift) return
+        state.pShifts = list || []
+        renderPatrolShiftGrid()
+      }).catch(function (err) {
+        if (seq !== state.seq.pshift) return
+        failLoad(err, $('#pshift-grid'), 'pshift')
+      })
+    }
+
+    function renderPatrolShiftGrid() {
+      var today = todayStr()
+      var html = '<div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr>' +
+        '<th style="width:150px">日期</th>' +
+        SHIFT_KEYS.map(function (sk) {
+          var sf = D.shifts[sk] || { label: sk, time: '' }
+          return '<th>' + esc(sf.label) + '<div class="small fw-normal text-secondary">' + esc(sf.time) + ' · 巡逻</div></th>'
+        }).join('') + '</tr></thead><tbody>'
+      for (var i = 0; i < 7; i++) {
+        var d = addDays(state.pWeekStart, i)
+        var ds = dstr(d)
+        var isToday = ds === today
+        html += '<tr' + (isToday ? ' style="background:#f0fdfa"' : '') + '><td><div class="fw-bold">' + ds + (isToday ? ' <span class="badge bg-primary ms-1">今天</span>' : '') + '</div>' +
+          '<div class="small text-secondary">周' + weekLabel(d) + '</div></td>'
+        SHIFT_KEYS.forEach(function (sk) {
+          var cell = state.pShifts.filter(function (s) { return s.date === ds && s.shift === sk })
+          var inner = cell.map(function (s) {
+            var color = AREA_COLORS[s.area] || '#64748b'
+            return '<div class="d-inline-flex flex-wrap align-items-center gap-1 mb-1 me-2">' +
+              '<span class="badge" style="background:' + color + '">' + esc(s.area || '—') + '</span>' +
+              '<span class="fw-bold small">' + esc(s.staffName) + '</span>' +
+              (s.phone ? '<span class="small text-secondary d-none d-xl-inline">' + esc(s.phone) + '</span>' : '') +
+              (s.note ? '<span class="small text-secondary" title="' + esc(s.note) + '"><i class="bi bi-chat-left-text"></i></span>' : '') +
+              '<button type="button" class="btn btn-link btn-sm text-danger p-0" data-del-pshift="' + s.id + '" title="删除该巡逻排班" aria-label="删除巡逻排班"><i class="bi bi-x-circle"></i></button>' +
+              '</div>'
+          }).join('')
+          html += '<td class="sec-shift-cell">' + (inner || '<span class="small text-secondary">未安排</span>') + '</td>'
+        })
+        html += '</tr>'
+      }
+      html += '</tbody></table></div>'
+      $('#pshift-grid').html(html)
+    }
+
+    $('#pshift-prev').on('click', function () { state.pWeekStart = addDays(state.pWeekStart, -7); loadPatrolShifts() })
+    $('#pshift-next').on('click', function () { state.pWeekStart = addDays(state.pWeekStart, 7); loadPatrolShifts() })
+    $('#pshift-this-week').on('click', function () { state.pWeekStart = mondayOf(new Date()); loadPatrolShifts() })
+    $('#btn-add-pshift').on('click', function () {
+      if (state.staff.length) { openPatrolShiftModal(); return }
+      loadStaff().then(function () { openPatrolShiftModal() })
+    })
+    $('#ps-save').on('click', function () {
+      var staffId = Number($('#ps-staff').val())
+      var date = $('#ps-date').val()
+      var shift = $('#ps-shift').val()
+      var area = $('#ps-area').val()
+      var note = $('#ps-note').val().trim()
+      if (!date || !shift || !staffId || !area) {
+        toast('请选择巡逻日期、班次、保安和巡逻区域', 'warning')
+        return
+      }
+      withBusy($(this), function () {
+        return api.patrolShift.save({ date: date, shift: shift, staffId: staffId, area: area, note: note }).then(function () {
+          toast('巡逻排班已保存', 'success')
+          hideModal('pshiftModal')
+          state.pWeekStart = mondayOf(parseYmd(date))
+          loadOverview(); loadPatrolShifts()
+        })
+      }, '保存中…')
+    })
+    $(document).on('click', '[data-del-pshift]', function () {
+      var id = Number($(this).data('del-pshift'))
+      if (!confirm('确认删除该巡逻排班？')) return
+      withBusy($(this), function () {
+        return api.patrolShift.remove({ id: id }).then(function () {
+          toast('巡逻排班已删除', 'success')
+          loadOverview(); loadPatrolShifts()
+        })
+      })
+    })
+
+    // ==================== 巡逻点位 ====================
+    function loadPoints() {
+      $('#point-list').html(loadingHtml('加载巡逻点…'))
+      return api.point.list().then(function (list) {
+        state.points = list || []
+        renderPoints()
+      }).catch(function (err) {
+        failLoad(err, $('#point-list'), 'points')
+      })
+    }
+
+    function renderPoints() {
+      if (!state.points.length) {
+        $('#point-list').html(C.empty('暂无巡逻点位', '点击右上角“新增点位”建立巡逻路线'))
+        return
+      }
+      var html = '<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+        '<th style="width:70px">排序</th><th>点位名称</th><th>具体位置</th><th>区域</th><th>启用状态</th><th>最近巡逻</th><th class="text-end sec-actions">操作</th></tr></thead><tbody>'
+      state.points.forEach(function (p) {
+        var last = '-'
+        if (p.lastPatrolTime) {
+          var stBadge = p.lastPatrolStatus === '异常' ? 'bg-danger' : 'bg-success'
+          last = '<div class="small">' + esc(fmt.datetime(p.lastPatrolTime)) + '</div>' +
+            '<div class="small text-secondary">' + esc(p.lastPatrolGuardName || '-') + ' <span class="badge ' + stBadge + '">' + esc(p.lastPatrolStatus || '') + '</span></div>'
+        } else {
+          last = '<span class="small text-secondary">暂无巡逻记录</span>'
+        }
+        html += '<tr>' +
+          '<td class="text-secondary">' + Number(p.sortNo || 0) + '</td>' +
+          '<td class="fw-bold">' + esc(p.name) + '</td>' +
+          '<td>' + esc(p.location || '-') + '</td>' +
+          '<td>' + (p.area ? '<span class="badge bg-light text-dark border">' + esc(p.area) + '</span>' : '-') + '</td>' +
+          '<td>' + (p.enabled ? '<span class="badge bg-success">启用</span>' : '<span class="badge bg-secondary">停用</span>') + '</td>' +
+          '<td>' + last + '</td>' +
+          '<td class="text-end sec-actions">' +
+            '<button type="button" class="btn btn-sm btn-outline-primary" data-edit-point="' + p.id + '"><i class="bi bi-pencil me-1"></i>编辑</button> ' +
+            '<button type="button" class="btn btn-sm btn-outline-danger" data-del-point="' + p.id + '"><i class="bi bi-trash me-1"></i>删除</button>' +
+          '</td></tr>'
+      })
+      html += '</tbody></table></div>'
+      $('#point-list').html(html)
+    }
+
+    function openPointModal(point) {
+      $('#point-id').val(point ? point.id : '')
+      $('#point-modal-title').html('<i class="bi bi-geo-alt me-1 text-primary"></i>' + (point ? '编辑巡逻点' : '新增巡逻点'))
+      $('#point-name').val(point ? point.name : '')
+      $('#point-location').val(point ? (point.location || '') : '')
+      $('#point-area').val(point ? (point.area || '') : '')
+      $('#point-sort').val(point ? Number(point.sortNo || 0) : (state.points.length ? Number(state.points[state.points.length - 1].sortNo || 0) + 1 : 1))
+      $('#point-enabled').prop('checked', point ? !!point.enabled : true)
+      showModal('pointModal')
+    }
+
+    $('#btn-add-point').on('click', function () { openPointModal(null) })
+    $(document).on('click', '[data-edit-point]', function () {
+      var p = findById(state.points, $(this).data('edit-point'))
+      if (!p) { toast('点位数据已变化，请刷新后重试', 'warning'); return }
+      openPointModal(p)
+    })
+    $('#point-save').on('click', function () {
+      var id = Number($('#point-id').val() || 0)
+      var name = $('#point-name').val().trim()
+      var sortNo = Number($('#point-sort').val())
+      if (!name) { toast('请填写巡逻点名称', 'warning'); return }
+      if (isNaN(sortNo) || sortNo < 0) { toast('排序号应为不小于 0 的整数', 'warning'); return }
+      var payload = {
+        id: id || undefined, name: name,
+        location: $('#point-location').val().trim(), area: $('#point-area').val().trim(),
+        sortNo: Math.floor(sortNo), enabled: $('#point-enabled').prop('checked')
+      }
+      withBusy($(this), function () {
+        return api.point.save(payload).then(function () {
+          toast(id ? '巡逻点已更新' : '巡逻点已新增', 'success')
+          hideModal('pointModal')
+          loadPoints()
+        })
+      }, '保存中…')
+    })
+    $(document).on('click', '[data-del-point]', function () {
+      var id = Number($(this).data('del-point'))
+      var p = findById(state.points, id)
+      var name = p ? p.name : ''
+      if (!confirm('确认删除巡逻点「' + name + '」？历史巡逻记录仍会保留。')) return
+      withBusy($(this), function () {
+        return api.point.remove({ id: id }).then(function () {
+          toast('巡逻点已删除', 'success')
+          loadPoints()
+        })
+      })
+    })
+
+    // ==================== 巡逻记录 ====================
+    function loadPatrols() {
+      var seq = ++state.seq.patrol
+      var params = { date: $('#pat-date').val() || '', status: $('#pat-status').val() || '', limit: 50 }
+      $('#patrol-list').html(loadingHtml('加载巡逻记录…'))
+      return api.patrol.list(params).then(function (list) {
+        if (seq !== state.seq.patrol) return
+        list = list || []
+        if (!list.length) {
+          $('#patrol-list').html(C.empty('暂无巡逻记录', (params.date || params.status) ? '当前筛选条件下没有记录，请调整筛选' : '门岗工作台完成巡逻打卡后会在此展示'))
+          return
+        }
+        var html = '<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+          '<th style="width:170px">巡逻时间</th><th>巡逻点位</th><th>巡逻人</th><th>结果</th><th>备注</th><th style="width:80px">照片</th></tr></thead><tbody>'
+        list.forEach(function (r) {
+          var abnormal = r.status === '异常'
+          var pcount = (r.photos && r.photos.length) || 0
+          html += '<tr' + (abnormal ? ' class="table-danger"' : '') + '>' +
+            '<td class="small text-secondary">' + esc(fmt.datetime(r.patrolTime)) + '</td>' +
+            '<td class="fw-bold">' + esc(r.pointName || '-') + '</td>' +
+            '<td>' + esc(r.guardName || '-') + '</td>' +
+            '<td><span class="badge ' + (D.patrolStatus[r.status] || 'bg-secondary') + '">' + esc(r.status || '-') + '</span>' + (abnormal ? ' <i class="bi bi-exclamation-triangle-fill text-danger" title="异常"></i>' : '') + '</td>' +
+            '<td class="small">' + (r.remark ? esc(r.remark) : '<span class="text-secondary">-</span>') + '</td>' +
+            '<td>' + (pcount ? '<span class="badge bg-light text-dark border"><i class="bi bi-image me-1"></i>' + pcount + '</span>' : '<span class="small text-secondary">-</span>') + '</td>' +
+            '</tr>'
+        })
+        html += '</tbody></table></div>'
+        $('#patrol-list').html(html)
+      }).catch(function (err) {
+        if (seq !== state.seq.patrol) return
+        failLoad(err, $('#patrol-list'), 'patrols')
+      })
+    }
+    $('#pat-date, #pat-status').on('change', loadPatrols)
+    $('#pat-reset').on('click', function () {
+      $('#pat-date').val(''); $('#pat-status').val('')
+      loadPatrols()
+    })
+
+    // ==================== 访客台账 ====================
+    function loadVisitors() {
+      var seq = ++state.seq.visitor
+      var params = { keyword: $('#vis-keyword').val().trim(), status: $('#vis-status').val() || '' }
+      $('#visitor-list').html(loadingHtml('加载访客记录…'))
+      return api.visitor.list(params).then(function (list) {
+        if (seq !== state.seq.visitor) return
+        state.visitors = list || []
+        renderVisitors()
+      }).catch(function (err) {
+        if (seq !== state.seq.visitor) return
+        failLoad(err, $('#visitor-list'), 'visitors')
+      })
+    }
+
+    function renderVisitors() {
+      if (!state.visitors.length) {
+        $('#visitor-list').html(C.empty('暂无访客记录', ($('#vis-keyword').val().trim() || $('#vis-status').val()) ? '当前筛选条件下没有记录' : '点击右上角“访客登记”录入第一位访客'))
+        return
+      }
+      var html = '<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+        '<th>访客 / 电话</th><th>来访事由</th><th>受访业主 / 房号</th><th>车牌</th><th>登记时间 / 登记人</th><th>离开时间</th><th>状态</th><th class="text-end sec-actions">操作</th></tr></thead><tbody>'
+      state.visitors.forEach(function (v) {
+        var ops = ''
+        if (v.status === '在访') {
+          ops += '<button type="button" class="btn btn-sm btn-outline-success" data-vis-leave="' + v.id + '"><i class="bi bi-box-arrow-right me-1"></i>已离开</button> ' +
+            '<button type="button" class="btn btn-sm btn-outline-danger" data-vis-refuse="' + v.id + '">已婉拒</button> '
+        }
+        ops += '<button type="button" class="btn btn-sm btn-outline-secondary" data-vis-del="' + v.id + '" title="删除访客记录" aria-label="删除访客记录"><i class="bi bi-trash"></i></button>'
+        html += '<tr>' +
+          '<td><div class="fw-bold">' + esc(v.visitorName) + '</div><div class="small text-secondary">' + esc(v.phone || '-') + '</div></td>' +
+          '<td>' + esc(v.reason || '-') + (v.remark ? '<div class="small text-secondary sec-ellipsis" title="' + esc(v.remark) + '">备注：' + esc(v.remark) + '</div>' : '') + '</td>' +
+          '<td>' + esc(v.ownerName || '-') + '<div class="small text-secondary">' + esc(v.ownerRoom || '-') + '</div></td>' +
+          '<td class="small">' + (v.plateNo ? esc(v.plateNo) : '<span class="text-secondary">-</span>') + '</td>' +
+          '<td class="small"><div>' + esc(fmt.datetime(v.visitTime)) + '</div><div class="text-secondary">登记人：' + esc(v.handler || '-') + '</div></td>' +
+          '<td class="small text-secondary">' + (v.leaveTime ? esc(fmt.datetime(v.leaveTime)) : '-') + '</td>' +
+          '<td><span class="badge ' + (D.visitorStatus[v.status] || 'bg-secondary') + '">' + esc(v.status) + '</span></td>' +
+          '<td class="text-end sec-actions">' + ops + '</td></tr>'
+      })
+      html += '</tbody></table></div>'
+      $('#visitor-list').html(html)
+    }
+
+    function resetVisitorForm() {
+      $('#vis-name, #vis-phone, #vis-reason, #vis-owner, #vis-room, #vis-plate, #vis-remark').val('')
+    }
+
+    $('#btn-add-visitor').on('click', function () {
+      resetVisitorForm()
+      showModal('visitorModal')
+      setTimeout(function () { $('#vis-name').trigger('focus') }, 250)
+    })
+    $('#visitor-save').on('click', function () {
+      var payload = {
+        visitorName: $('#vis-name').val().trim(), phone: $('#vis-phone').val().trim(),
+        reason: $('#vis-reason').val().trim(), ownerName: $('#vis-owner').val().trim(),
+        ownerRoom: $('#vis-room').val().trim(), plateNo: $('#vis-plate').val().trim(),
+        remark: $('#vis-remark').val().trim()
+      }
+      if (!payload.visitorName || !payload.phone || !payload.reason || !payload.ownerName || !payload.ownerRoom) {
+        toast('请完整填写带 * 的访客信息', 'warning')
+        return
+      }
+      withBusy($(this), function () {
+        return api.visitor.save(payload).then(function () {
+          toast('访客登记成功', 'success')
+          hideModal('visitorModal')
+          resetVisitorForm()
+          $('#vis-status').val('在访'); $('#vis-keyword').val('')
+          loadOverview(); loadVisitors()
+        })
+      }, '登记中…')
+    })
+    $('#vis-status').on('change', loadVisitors)
+    $('#vis-keyword').on('input', window.HL.debounce(loadVisitors, 300)).on('keydown', function (e) {
+      if (e.key === 'Enter' || e.which === 13) { e.preventDefault(); loadVisitors() }
+    })
+    $('#vis-reset').on('click', function () {
+      $('#vis-status').val(''); $('#vis-keyword').val('')
+      loadVisitors()
+    })
+
+    $(document).on('click', '[data-vis-leave]', function () {
+      var id = Number($(this).data('vis-leave'))
+      var v = findById(state.visitors, id)
+      if (!confirm('确认为访客「' + (v ? v.visitorName : '') + '」办理离开？')) return
+      withBusy($(this), function () {
+        return api.visitor.leave({ id: id }).then(function () {
+          toast('已办理离开', 'success')
+          loadOverview(); loadVisitors()
+        })
+      })
+    })
+    $(document).on('click', '[data-vis-refuse]', function () {
+      var id = Number($(this).data('vis-refuse'))
+      var v = findById(state.visitors, id)
+      if (!confirm('确认婉拒访客「' + (v ? v.visitorName : '') + '」的来访？')) return
+      withBusy($(this), function () {
+        return api.visitor.refuse({ id: id }).then(function () {
+          toast('已办理婉拒', 'success')
+          loadOverview(); loadVisitors()
+        })
+      })
+    })
+    $(document).on('click', '[data-vis-del]', function () {
+      var id = Number($(this).data('vis-del'))
+      if (!confirm('确认删除该访客记录？删除后不可恢复。')) return
+      withBusy($(this), function () {
+        return api.visitor.remove({ id: id }).then(function () {
+          toast('访客记录已删除', 'success')
+          loadOverview(); loadVisitors()
+        })
+      })
+    })
+
+    // ==================== 事件台账 ====================
+    function loadEvents() {
+      var seq = ++state.seq.event
+      var params = { status: $('#ev-status').val() || '', level: $('#ev-level').val() || '', keyword: $('#ev-keyword').val().trim() }
+      $('#event-list').html(loadingHtml('加载事件记录…'))
+      return api.event.list(params).then(function (list) {
+        if (seq !== state.seq.event) return
+        state.events = list || []
+        renderEvents()
+      }).catch(function (err) {
+        if (seq !== state.seq.event) return
+        failLoad(err, $('#event-list'), 'events')
+      })
+    }
+
+    function renderEvents() {
+      if (!state.events.length) {
+        $('#event-list').html(C.empty('暂无事件记录', ($('#ev-keyword').val().trim() || $('#ev-status').val() || $('#ev-level').val()) ? '当前筛选条件下没有记录' : '点击右上角“上报事件”记录第一起事件'))
+        return
+      }
+      var html = '<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+        '<th style="min-width:230px">事件标题 / 描述</th><th>类型</th><th>等级</th><th>位置</th><th>上报信息</th><th>状态</th><th style="min-width:170px">处置信息</th><th class="text-end sec-actions">操作</th></tr></thead><tbody>'
+      state.events.forEach(function (e) {
+        var st = Number(e.status)
+        var stMeta = D.eventStatus[st] || { label: String(e.status), badge: 'bg-secondary' }
+        var lvBadge = D.eventLevel[e.level] || 'bg-secondary'
+        var ops = ''
+        if (st === 0 || st === 1) {
+          ops += '<button type="button" class="btn btn-sm btn-outline-primary" data-event-handle="' + e.id + '"><i class="bi bi-tools me-1"></i>' + (st === 0 ? '处理' : '办结') + '</button> '
+        }
+        ops += '<button type="button" class="btn btn-sm btn-outline-secondary" data-event-del="' + e.id + '" title="删除事件记录" aria-label="删除事件记录"><i class="bi bi-trash"></i></button>'
+        var handleInfo = '<span class="small text-secondary">尚未处置</span>'
+        if (e.handler || e.result || e.handledAt) {
+          handleInfo = (e.handler ? '<div class="small">处置人：' + esc(e.handler) + '</div>' : '') +
+            (e.result ? '<div class="small sec-ellipsis" title="' + esc(e.result) + '">' + esc(e.result) + '</div>' : '') +
+            (e.handledAt ? '<div class="small text-secondary">' + esc(fmt.datetime(e.handledAt)) + '</div>' : '')
+        }
+        var rowCls = (st !== 2 && e.level === '紧急') ? ' class="table-warning"' : ''
+        html += '<tr' + rowCls + '>' +
+          '<td><div class="fw-bold">' + esc(e.title) + '</div>' + (e.description ? '<div class="small text-secondary sec-ellipsis" title="' + esc(e.description) + '">' + esc(e.description) + '</div>' : '') + '</td>' +
+          '<td>' + esc(e.type || '-') + '</td>' +
+          '<td><span class="badge ' + lvBadge + '">' + esc(e.level || '-') + '</span></td>' +
+          '<td class="small">' + esc(e.location || '-') + '</td>' +
+          '<td class="small"><div>' + esc(e.reporter || '-') + '</div><div class="text-secondary">' + esc(fmt.datetime(e.createdAt)) + '</div></td>' +
+          '<td><span class="badge ' + stMeta.badge + '">' + esc(stMeta.label) + '</span></td>' +
+          '<td>' + handleInfo + '</td>' +
+          '<td class="text-end sec-actions">' + ops + '</td></tr>'
+      })
+      html += '</tbody></table></div>'
+      $('#event-list').html(html)
+    }
+
+    function resetEventForm() {
+      $('#ev-title, #ev-location, #ev-desc').val('')
+      $('#ev-type').val('纠纷'); $('#ev-level-new').val('一般')
+    }
+    $('#btn-add-event').on('click', function () {
+      resetEventForm()
+      showModal('eventModal')
+      setTimeout(function () { $('#ev-title').trigger('focus') }, 250)
+    })
+    $('#event-save').on('click', function () {
+      var payload = {
+        title: $('#ev-title').val().trim(), type: $('#ev-type').val(), level: $('#ev-level-new').val(),
+        location: $('#ev-location').val().trim(), description: $('#ev-desc').val().trim(), photos: []
+      }
+      if (!payload.title || !payload.location || !payload.description) {
+        toast('请填写事件标题、事发位置和事件描述', 'warning')
+        return
+      }
+      withBusy($(this), function () {
+        return api.event.save(payload).then(function () {
+          toast('事件已上报', 'success')
+          hideModal('eventModal')
+          resetEventForm()
+          $('#ev-status').val(''); $('#ev-level').val(''); $('#ev-keyword').val('')
+          loadOverview(); loadEvents()
+        })
+      }, '提交中…')
+    })
+    $('#ev-status, #ev-level').on('change', loadEvents)
+    $('#ev-keyword').on('input', window.HL.debounce(loadEvents, 300)).on('keydown', function (e) {
+      if (e.key === 'Enter' || e.which === 13) { e.preventDefault(); loadEvents() }
+    })
+    $('#ev-reset').on('click', function () {
+      $('#ev-status').val(''); $('#ev-level').val(''); $('#ev-keyword').val('')
+      loadEvents()
+    })
+
+    function currentHandleTarget() {
+      return state.handleCanChoose ? Number($('input[name="handle-status"]:checked').val() || 2) : 2
+    }
+    function updateHandleHint() {
+      var target = currentHandleTarget()
+      var need = target === 2
+      $('#handle-result-star').toggle(need)
+      $('#handle-result-hint').text(need ? '选择“直接处置完成”时必须填写处置结果。' : '标记处理中时可填写处置进展，也可留空，后续可继续办结。')
+    }
+    function openHandleModal(id) {
+      var e = findById(state.events, id)
+      if (!e) { toast('事件数据已变化，请刷新后重试', 'warning'); return }
+      var st = Number(e.status)
+      state.handleCanChoose = st === 0
+      $('#handle-id').val(e.id)
+      var stMeta = D.eventStatus[st] || { label: String(e.status), badge: 'bg-secondary' }
+      $('#handle-info').html(
+        '<div class="fw-bold mb-1">' + esc(e.title) + '</div>' +
+        '<div class="d-flex flex-wrap gap-2 align-items-center mb-2">' +
+          '<span class="badge ' + (D.eventLevel[e.level] || 'bg-secondary') + '">' + esc(e.level || '') + '</span>' +
+          '<span class="badge ' + stMeta.badge + '">' + esc(stMeta.label) + '</span>' +
+          '<span>' + esc(e.type || '') + '</span>' +
+          '<span class="text-secondary"><i class="bi bi-geo-alt me-1"></i>' + esc(e.location || '-') + '</span>' +
+        '</div>' +
+        (e.description ? '<div class="text-secondary">' + esc(e.description) + '</div>' : '') +
+        '<div class="text-secondary mt-1">上报人：' + esc(e.reporter || '-') + ' · ' + esc(fmt.datetime(e.createdAt)) + '</div>'
+      )
+      $('#handle-status-wrap').toggle(state.handleCanChoose)
+      $('input[name="handle-status"][value="2"]').prop('checked', true)
+      $('#handle-result').val(e.result || '')
+      updateHandleHint()
+      showModal('handleModal')
+    }
+    $('input[name="handle-status"]').on('change', updateHandleHint)
+    $(document).on('click', '[data-event-handle]', function () {
+      openHandleModal(Number($(this).data('event-handle')))
+    })
+    $('#handle-save').on('click', function () {
+      var id = Number($('#handle-id').val())
+      var result = $('#handle-result').val().trim()
+      var target = currentHandleTarget()
+      if (!id) return
+      if (target === 2 && !result) {
+        toast('请填写处置结果', 'warning')
+        $('#handle-result').trigger('focus')
+        return
+      }
+      withBusy($(this), function () {
+        return api.event.handle({ id: id, result: result, status: target }).then(function () {
+          toast(target === 1 ? '事件已标记为处理中' : '事件已处置完成', 'success')
+          hideModal('handleModal')
+          loadOverview(); loadEvents()
+        })
+      }, '提交中…')
+    })
+    $(document).on('click', '[data-event-del]', function () {
+      var id = Number($(this).data('event-del'))
+      if (!confirm('确认删除该事件记录？删除后不可恢复。')) return
+      withBusy($(this), function () {
+        return api.event.remove({ id: id }).then(function () {
+          toast('事件记录已删除', 'success')
+          loadOverview(); loadEvents()
+        })
+      })
+    })
+
+    // ==================== Tabs / 重试 ====================
+    $('#sec-tabs button[data-tab]').on('click', function () {
+      $('#sec-tabs .nav-link').removeClass('active')
+      $(this).addClass('active')
+      $('#tab-shift, #tab-pshift, #tab-points, #tab-patrols, #tab-visitors, #tab-events').hide()
+      $('#tab-' + $(this).data('tab')).show()
+    })
+
+    var retryMap = {
+      overview: loadOverview, shift: loadShifts, pshift: loadPatrolShifts, points: loadPoints, patrols: loadPatrols,
+      visitors: loadVisitors, events: loadEvents
+    }
+    $(document).on('click', '[data-retry]', function () {
+      var key = String($(this).data('retry') || '')
+      if (key === 'all') { loadAll(); return }
+      if (retryMap[key]) retryMap[key]()
+    })
+
+    function loadAll() {
+      loadStaff(); loadOverview(); loadShifts(); loadPatrolShifts(); loadPoints(); loadPatrols(); loadVisitors(); loadEvents()
+    }
+
+    loadAll()
+  })
+  </script>
+</body>
+</html>

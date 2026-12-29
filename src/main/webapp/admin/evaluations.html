@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>业主评价 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+</head>
+<body data-roles="logistics,sysadmin" data-title="业主评价管理">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 统计 -->
+        <div class="row g-3 mb-2" id="eval-stats"></div>
+
+        <!-- 星级分布 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-bar-chart text-primary"></i>评分分布</div>
+          <div id="eval-dist"></div>
+        </div>
+
+        <!-- 评价列表 -->
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-stars text-primary"></i>业主评价列表</div>
+          <div class="hl-toolbar">
+            <select class="form-select form-select-sm" style="width:120px" id="f-min">
+              <option value="">全部评分</option><option value="5">5 星</option><option value="4">4 星及以上</option>
+              <option value="3">3 星及以上</option><option value="2">2 星及以下（需回访）</option>
+            </select>
+            <input type="text" class="form-control form-control-sm" style="width:220px" id="f-keyword" placeholder="搜索业主/内容/工单号">
+            <button class="btn btn-sm btn-outline-success" id="btn-eval-export"><i class="bi bi-file-earmark-excel me-1"></i>导出 CSV</button>
+            <span class="small text-secondary ms-auto" id="eval-count"></span>
+          </div>
+          <div id="eval-list"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 回访 Modal -->
+  <div class="modal fade" id="followModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header"><h6 class="modal-title"><i class="bi bi-emoji-frown me-1"></i>低分评价 · 回访整改</h6><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div id="fm-info" class="alert alert-danger"></div>
+          <label class="form-label">整改处理说明</label>
+          <textarea class="form-control" id="fm-note" rows="3" placeholder="记录回访情况、整改措施"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button class="btn btn-primary" id="fm-confirm">完成整改</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 评价详情 Modal -->
+  <div class="modal fade" id="evalDetailModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-star me-1"></i>评价详情</h6>
+          <button class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="ed-body"></div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    var C = window.HL.C, esc = window.HL.escapeHtml, fmt = window.HL.fmt
+
+    function renderStats() {
+      window.HL.api.evaluation.stats().then(function (s) {
+        $('#eval-stats').html(
+          C.statCard({ title: '评价总数', value: s.total, icon: 'bi-chat-square-text', color: 'stat-card--cyan', extra: '全部已关闭工单' }) +
+          C.statCard({ title: '平均评分', value: s.avg, icon: 'bi-star', color: 'stat-card--orange', extra: C.stars(Math.round(s.avg), 14) }) +
+          C.statCard({ title: '满意度', value: s.satisfactionRate + '%', icon: 'bi-emoji-smile', color: 'stat-card--green', extra: '4 星及以上占比' }) +
+          C.statCard({ title: '待回访整改', value: s.followUps, icon: 'bi-emoji-frown', color: 'stat-card--red', extra: '低分（≤2 星）自动触发' })
+        )
+        // 分布条
+        var max = Math.max.apply(null, [1].concat([1,2,3,4,5].map(function (k) { return s.distribution[k] })))
+        $('#eval-dist').html([5,4,3,2,1].map(function (k) {
+          var cnt = s.distribution[k] || 0
+          return '<div class="d-flex align-items-center mb-1" style="max-width:520px">' +
+            '<span class="me-2 small" style="width:44px">' + k + ' 星</span>' +
+            '<div class="progress flex-grow-1" style="height:14px"><div class="progress-bar bg-warning" style="width:' + Math.round(cnt / max * 100) + '%"></div></div>' +
+            '<span class="ms-2 small text-secondary">' + cnt + '</span></div>'
+        }).join(''))
+      })
+    }
+
+    function renderList() {
+      window.HL.api.evaluation.list({ minScore: $('#f-min').val(), keyword: $('#f-keyword').val().trim(), pageSize: 200 }).then(function (r) {
+        $('#eval-count').text('共 ' + r.total + ' 条评价')
+        if (!r.list.length) { $('#eval-list').html(C.empty('暂无评价记录')); return }
+        $('#eval-list').html('<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+          '<th>工单号</th><th>业主</th><th>评分</th><th>评价内容</th><th>时间</th><th>回访整改</th><th class="text-end">操作</th></tr></thead><tbody>' +
+          r.list.map(function (e) {
+            var low = e.score <= 2
+            return '<tr' + (low ? ' class="urgent-row"' : '') + '>' +
+              '<td class="small fw-bold">' + esc(e.orderNo) + '</td>' +
+              '<td>' + esc(e.ownerName) + '<div class="small text-secondary">' + esc(e.building || '') + ' ' + esc(e.room || '') + '</div></td>' +
+              '<td>' + C.stars(e.score) + '</td>' +
+              '<td class="text-truncate" style="max-width:260px">' + esc(e.content || '（无文字评价）') + '</td>' +
+              '<td class="small text-secondary">' + fmt.ago(e.time) + '</td>' +
+              '<td>' + (low
+                ? (e.followUp ? '<span class="badge bg-danger">待回访</span>' : '<span class="badge bg-success">已整改</span>')
+                : '<span class="badge bg-secondary">无需</span>') + '</td>' +
+              '<td class="text-end">' +
+              (low && e.followUp ? '<button class="btn btn-sm btn-outline-danger" data-follow="' + e.id + '"' +
+                ' data-owner="' + esc(e.ownerName) + '" data-order="' + esc(e.orderNo) + '"' +
+                ' data-score="' + e.score + '" data-content="' + esc(e.content || '') + '">回访整改</button> ' : '') +
+              '<button class="btn btn-sm btn-outline-primary" data-view="' + e.id + '"' +
+              ' data-order="' + esc(e.orderNo) + '" data-owner="' + esc(e.ownerName) + '"' +
+              ' data-building="' + esc(e.building || '') + '" data-room="' + esc(e.room || '') + '"' +
+              ' data-score="' + e.score + '" data-time="' + esc(e.time || '') + '"' +
+              ' data-content="' + esc(e.content || '') + '" data-note="' + esc(e.followUpNote || '') + '">详情</button></td></tr>'
+          }).join('') + '</tbody></table></div>')
+      })
+    }
+    $('#f-min').on('change', renderList)
+    $('#f-keyword').on('input', renderList)
+
+    // 详情（弹窗展示完整评价信息）
+    $(document).on('click', '[data-view]', function () {
+      var d = $(this).data()
+      var score = Number(d.score)
+      var low = score <= 2
+      $('#ed-body').html(
+        '<div class="row g-2">' +
+        '<div class="col-6"><div class="text-secondary small">工单号</div><b>' + esc(d.order) + '</b></div>' +
+        '<div class="col-6"><div class="text-secondary small">业主</div><b>' + esc(d.owner || '-') + '</b></div>' +
+        '<div class="col-6"><div class="text-secondary small">楼栋房号</div><b>' + esc((d.building || '') + ' ' + (d.room || '')) + '</b></div>' +
+        '<div class="col-6"><div class="text-secondary small">评价时间</div><b>' + esc(d.time || '-') + '</b></div>' +
+        '<div class="col-12"><div class="text-secondary small">评分</div>' + C.stars(score) +
+        ' <span class="ms-1 fw-bold">' + score + ' 星</span>' + (low ? ' <span class="badge bg-danger">低分·需回访</span>' : '') + '</div>' +
+        '<div class="col-12"><div class="text-secondary small">评价内容</div><div>' + esc(d.content || '（无文字评价）') + '</div></div>' +
+        (d.note ? '<div class="col-12"><div class="text-secondary small">整改说明</div><div>' + esc(d.note) + '</div></div>' : '') +
+        '</div>'
+      )
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('evalDetailModal')).show()
+    })
+
+    // 回访整改
+    var followId = null
+    $(document).on('click', '[data-follow]', function () {
+      var d = $(this).data()
+      followId = Number(d.follow)
+      $('#fm-info').html('<b>' + esc(d.owner) + '</b> 对工单 ' + esc(d.order) + ' 的 ' + C.stars(Number(d.score)) +
+        ' 评价：<br>' + esc(d.content || '（无文字）'))
+      $('#fm-note').val('')
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('followModal')).show()
+    })
+    $('#fm-confirm').on('click', function () {
+      window.HL.api.evaluation.handleFollowUp({ id: followId, note: $('#fm-note').val().trim() }).then(function () {
+        window.HL.toast('已记录整改结果', 'success')
+        bootstrap.Modal.getInstance(document.getElementById('followModal')).hide()
+        renderStats(); renderList()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+
+    renderStats()
+    renderList()
+  })
+  </script>
+
+<!-- 评价申诉处理 -->
+<div class="hl-card">
+  <div class="hl-card-title"><i class="bi bi-exclamation-diamond text-danger"></i>评价申诉处理</div>
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <span class="small text-secondary">维修人员对低分评价可发起申诉，后勤在此受理或驳回。</span>
+    <button class="btn btn-sm btn-outline-secondary" id="btn-appeal-refresh"><i class="bi bi-arrow-repeat me-1"></i>刷新</button>
+  </div>
+  <div id="appeal-list"><div class="text-secondary small">加载中…</div></div>
+</div>
+<script>
+  $(function () {
+
+    // 导出当前筛选
+    $('#btn-eval-export').on('click', function () {
+      window.open(window.HL.exportUrl('/api/evaluation/export', {
+        minScore: $('#f-min').val(), keyword: $('#f-keyword').val().trim()
+      }), '_blank')
+    })
+
+    // 申诉列表与处理
+    function renderAppeals() {
+      window.HL.api.evaluation.appealList({ status: -1, page: 1, pageSize: 50 }).then(function (res) {
+        var rows = (res && res.list) || []
+        if (!rows.length) { $('#appeal-list').html('<div class="text-secondary small">暂无申诉</div>'); return }
+        var statusText = { 0: '<span class="badge bg-warning text-dark">待处理</span>', 1: '<span class="badge bg-success">已受理</span>', 2: '<span class="badge bg-secondary">已驳回</span>' }
+        $('#appeal-list').html('<div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead><tr>' +
+          '<th>评价ID</th><th>申诉人</th><th>理由</th><th>时间</th><th>状态</th><th class="text-end">操作</th></tr></thead><tbody>' +
+          rows.map(function (a) {
+            return '<tr><td>' + a.evaluationId + '</td><td>' + window.HL.escapeHtml(a.applicantName || '') + '</td>' +
+              '<td class="small">' + window.HL.escapeHtml(a.reason || '') + '</td>' +
+              '<td class="small text-secondary">' + window.HL.fmt.datetime(a.createdAt) + '</td>' +
+              '<td>' + (statusText[a.status] || a.status) + '</td>' +
+              '<td class="text-end">' + (a.status === 0
+                ? '<button class="btn btn-sm btn-success" data-appeal-accept="' + a.id + '">受理</button> ' +
+                  '<button class="btn btn-sm btn-outline-secondary" data-appeal-reject="' + a.id + '">驳回</button>'
+                : '<span class="small text-secondary">' + window.HL.escapeHtml(a.reply || '') + '</span>') + '</td></tr>'
+          }).join('') + '</tbody></table></div>')
+      }).catch(function (err) { $('#appeal-list').html('<div class="text-danger small">' + err.message + '</div>') })
+    }
+    function handleAppeal(id, status) {
+      var reply = window.prompt(status === 1 ? '受理说明（可留空）' : '驳回理由') || ''
+      window.HL.api.evaluation.appealHandle({ id: id, status: status, reply: reply }).then(function (msg) {
+        window.HL.toast(msg || '已处理', 'success'); renderAppeals()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    }
+    $(document).on('click', '[data-appeal-accept]', function () { handleAppeal(Number($(this).data('appeal-accept')), 1) })
+    $(document).on('click', '[data-appeal-reject]', function () { handleAppeal(Number($(this).data('appeal-reject')), 2) })
+    $('#btn-appeal-refresh').on('click', renderAppeals)
+    renderAppeals()
+
+    // 消息通知跳转：?evaluationId=xx 自动打开该评价详情（等待列表渲染完成后触发）
+    var __autoEvalId = new URLSearchParams(location.search).get('evaluationId')
+    if (__autoEvalId) {
+      var __tries = 0
+      var __timer = setInterval(function () {
+        __tries++
+        var btn = document.querySelector('[data-view="' + __autoEvalId + '"]')
+        if (btn) { clearInterval(__timer); btn.click() }
+        else if (__tries > 20) { clearInterval(__timer) }
+      }, 250)
+    }
+  })
+  </script>
+</body>
+</html>

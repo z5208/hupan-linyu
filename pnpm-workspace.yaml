@@ -1,0 +1,3 @@
+# pnpm 配置（仅用于 Node 辅助构建脚本的依赖）
+# 使用物理平铺链接模式：规避 Windows 上 junction 导致的模块解析问题
+nodeLinker: hoisted

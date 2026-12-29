@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>报修工单 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+</head>
+<body data-roles="logistics,sysadmin" data-title="报修工单管理">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <div class="row g-3 mb-2" id="order-stats"></div>
+
+        <div class="hl-card">
+          <div class="hl-card-title"><i class="bi bi-journal-text text-primary"></i>工单列表（紧急/特急自动置顶标红 · 按优先级+创建时间复合排序）</div>
+          <div class="hl-toolbar">
+            <select class="form-select form-select-sm" style="width:110px" id="f-status">
+              <option value="">全部状态</option><option value="0">待处理</option><option value="1">处理中</option><option value="2">已完成</option><option value="3">已取消</option>
+            </select>
+            <select class="form-select form-select-sm" style="width:120px" id="f-building">
+              <option value="">全部楼栋</option>
+            </select>
+            <select class="form-select form-select-sm" style="width:110px" id="f-priority">
+              <option value="">全部紧急度</option><option value="0">普通</option><option value="1">紧急</option><option value="2">特急</option>
+            </select>
+            <input type="text" class="form-control form-control-sm" style="width:220px" id="f-keyword" placeholder="搜索工单号/业主/描述">
+            <button class="btn btn-sm btn-outline-secondary" id="btn-demo"><i class="bi bi-dice-5 me-1"></i>生成随机工单（演示）</button>
+            <button class="btn btn-sm btn-warning" id="btn-auto-all-orders"><i class="bi bi-magic me-1"></i>一键自动派单</button>
+            <button class="btn btn-sm btn-outline-success ms-auto" id="btn-export"><i class="bi bi-file-earmark-excel me-1"></i>导出 CSV</button>
+            <button class="btn btn-sm btn-outline-danger ms-2" id="btn-reset-demo"><i class="bi bi-arrow-counterclockwise me-1"></i>重置演示数据</button>
+          </div>
+          <div id="order-list"></div>
+          <nav class="mt-3"><ul class="pagination pagination-sm justify-content-center" id="order-pager"></ul></nav>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 派单 Modal（v5：在岗/在工状态 + 近 7 天排班） -->
+  <div class="modal fade" id="dispatchModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header"><h6 class="modal-title" id="dm-title"></h6><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div id="dm-info" class="alert alert-light border small"></div>
+          <div class="row g-3">
+            <div class="col-lg-7">
+              <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+                <label class="form-label mb-0">选择维修人员 <span class="text-danger">*</span></label>
+                <span class="small text-secondary">排序：工种匹配 → 当班 → 在工最少</span>
+              </div>
+              <div id="dm-workers" class="hl-worker-list"></div>
+            </div>
+            <div class="col-lg-5">
+              <div id="dm-selected" class="hl-card mb-2"><div class="text-secondary small">请选择左侧维修人员查看排班与证书</div></div>
+              <div class="hl-soft small" id="dm-duty"></div>
+            </div>
+          </div>
+          <div id="dm-warn" class="mt-2"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button class="btn btn-primary" id="dm-confirm"><i class="bi bi-send me-1"></i>确认派单</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 详情 Modal -->
+  <div class="modal fade" id="detailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header"><h6 class="modal-title" id="d-title"></h6><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body" id="d-body"></div>
+        <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    var C = window.HL.C, esc = window.HL.escapeHtml, fmt = window.HL.fmt
+    var user = window.HL.currentUser()
+    var page = 1, pageSize = 10, total = 0
+
+    // 后端模式（USE_MOCK=false）：隐藏纯演示辅助功能（随机工单 / 重置本地演示数据）
+    if (!window.HL.USE_MOCK) {
+      $('#btn-demo, #btn-reset-demo').hide()
+    }
+
+    // 楼栋筛选
+    $('#f-building').append(window.HL.DICT.buildings.map(function (b) { return '<option value="' + b.id + '">' + b.name + '</option>' }).join(''))
+
+    function renderStats() {
+      window.HL.api.order.list({ page: 1, pageSize: 1000 }).then(function (res) {
+        var list = (res && res.list) || []
+        var s = {
+          pending: list.filter(function (o) { return o.status === 0 && !o.draft }).length,
+          processing: list.filter(function (o) { return o.status === 1 }).length,
+          done: list.filter(function (o) { return o.status === 2 }).length,
+          urgent: list.filter(function (o) { return o.status === 0 && !o.draft && o.priority >= 1 }).length
+        }
+        $('#order-stats').html(
+          C.statCard({ title: '待处理', value: s.pending, icon: 'bi-hourglass-split', color: 'stat-card--orange', extra: '等待接单/派单' }) +
+          C.statCard({ title: '处理中', value: s.processing, icon: 'bi-arrow-repeat', color: 'stat-card--purple', extra: '维修进行中' }) +
+          C.statCard({ title: '已完成', value: s.done, icon: 'bi-check2-circle', color: 'stat-card--green', extra: '含留档与评价' }) +
+          C.statCard({ title: '待处理紧急', value: s.urgent, icon: 'bi-exclamation-octagon', color: 'stat-card--red', extra: '优先派单！' })
+        )
+      })
+    }
+
+    function renderList() {
+      var params = {
+        status: $('#f-status').val(),
+        building: $('#f-building').val(),
+        priority: $('#f-priority').val(),
+        keyword: $('#f-keyword').val().trim()
+      }
+      params.page = page
+      params.pageSize = pageSize
+      window.HL.api.order.list(params).then(function (res) {
+        list = (res && res.list) || []
+        total = (res && res.total) || 0
+        renderPager()
+        if (!list.length) { $('#order-list').html(C.empty('没有符合条件的工单')); return }
+        $('#order-list').html('<div class="table-responsive"><table class="table table-hover align-middle hl-urgent-table"><thead><tr>' +
+          '<th>工单号</th><th>业主 / 房号</th><th>故障</th><th>紧急程度</th><th>当前状态</th><th>维修人员</th><th>提交时间</th><th class="text-end">操作</th></tr></thead><tbody>' +
+          list.map(function (o) {
+            var rowCls = o.priority >= 2 ? 'urgent-row-super' : o.priority === 1 ? 'urgent-row' : ''
+            var badge = o.priority >= 2 ? '<span class="badge bg-danger">特急</span>' : o.priority === 1 ? '<span class="badge bg-danger">紧急</span>' : '<span class="badge bg-secondary">普通</span>'
+            var ops = ''
+            if (o.status === 0 && !o.draft) {
+              ops = '<button class="btn btn-sm btn-outline-primary" data-accept="' + o.id + '">接单</button> ' +
+                    '<button class="btn btn-sm btn-primary" data-dispatch="' + o.id + '">派单</button> ' +
+                    '<button class="btn btn-sm btn-warning" data-autodispatch="' + o.id + '">自动派单</button> ' +
+                    '<button class="btn btn-sm btn-outline-danger" data-cancel="' + o.id + '">取消</button>'
+            } else if (o.status === 1) {
+              ops = '<button class="btn btn-sm btn-outline-primary" data-reassign="' + o.id + '">转派</button> ' +
+                    '<button class="btn btn-sm btn-outline-danger" data-cancel="' + o.id + '">取消</button>'
+            } else if (o.status === 3) {
+              ops = '<span class="badge bg-secondary">已取消</span>'
+            } else {
+              ops = o.evaluation ? '<span class="badge bg-success">已评价</span>' : '<span class="badge bg-secondary">未评价</span>'
+            }
+            return '<tr class="' + rowCls + '">' +
+              '<td class="fw-bold">' + esc(o.orderNo) + '</td>' +
+              '<td>' + esc(o.ownerName) + '<div class="small text-secondary">' + esc(o.room) + '</div></td>' +
+              '<td>' + esc(o.faultType) + '<div class="small text-secondary text-ellipsis" style="max-width:220px">' + esc(o.description) + '</div>' +
+                '<div class="d-flex align-items-center gap-2 mt-1">' + ((o.photos && o.photos.length) ? '<img src="' + window.HL.fileUrl(o.photos[0]) + '" class="hl-photo" style="width:44px;height:30px" data-photo="1" title="点击放大现场照片"><span class="small text-secondary"><i class="bi bi-camera"></i> ' + o.photos.length + ' 张</span>' : '<span class="small text-secondary"><i class="bi bi-camera-slash"></i> 无照片</span>') + '</div></td>' +
+              '<td>' + badge + '</td>' +
+              '<td>' + C.statusBadge(o.status) + (o.draft ? ' <span class="badge bg-secondary">草稿</span>' : '') +
+                (o.status === 2 ? (o.ownerAccepted === 1 ? ' <span class="badge bg-success">已验收</span>' : o.ownerAccepted === 2 ? ' <span class="badge bg-warning text-dark">返修中</span>' : ' <span class="badge bg-light text-dark border">待验收</span>') : '') + '</td>' +
+              '<td>' + esc(o.assignedWorkerName || '-') + '</td>' +
+              '<td class="small text-secondary">' + fmt.ago(o.createdAt) + '</td>' +
+              '<td class="text-end">' + ops + ' <button class="btn btn-sm btn-outline-secondary" data-detail="' + o.id + '"><i class="bi bi-eye"></i></button></td>' +
+              '</tr>'
+          }).join('') + '</tbody></table></div>')
+      })
+    }
+    $('#f-status, #f-building, #f-priority').on('change', renderList)
+    $('#f-keyword').on('input', renderList)
+    $(document).on('click', '[data-detail]', function () { openDetail(Number($(this).data('detail'))) })
+    $(document).on('click', '[data-accept]', function () { doAccept(Number($(this).data('accept'))) })
+    $(document).on('click', '[data-dispatch]', function () { openDispatch(Number($(this).data('dispatch'))) })
+
+    // 接单（防重复接单）
+    function doAccept(id) {
+      window.HL.api.order.accept({ id: id, operatorName: user.name }).then(function () {
+        window.HL.toast('接单成功，请派单', 'success')
+        renderList()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    }
+
+    // 派单（v5：在岗提示 / 强制派单二次确认 / 近 7 天排班）
+    var dispatchId = null
+    var workersCache = []
+    var selectedWorkerId = null
+
+    function shiftChip(sf) {
+      var map = { MORNING: 'hl-shift-morning', EVENING: 'hl-shift-evening', NIGHT: 'hl-shift-night' }
+      var label = (window.HL.DICT.shifts[sf.shift] || {}).label || sf.shiftLabel || sf.shift
+      return '<span class="hl-week-chip ' + (map[sf.shift] || '') + '">' + esc(label) + '</span>'
+    }
+
+    function stateBadge(w) {
+      if (w.state === 'onDuty') return '<span class="hl-state-badge state-onduty"><i class="bi bi-check-circle-fill"></i>当班</span>'
+      if (w.state === 'busy') return '<span class="hl-state-badge state-busy"><i class="bi bi-exclamation-triangle-fill"></i>当班 · 在工已满</span>'
+      return '<span class="hl-state-badge state-rest"><i class="bi bi-moon-stars"></i>休息</span>'
+    }
+
+    function certChips(w) {
+      if (!w.certs || !w.certs.length) return '<span class="small text-secondary">暂无证书记录</span>'
+      return w.certs.slice(0, 4).map(function (c) {
+        var cls = c.expireStatus === 'expired' ? 'bg-danger' : c.expireStatus === 'expiring' ? 'bg-warning text-dark' : 'bg-light text-dark border'
+        var tip = c.expireStatus === 'expired' ? '已过期' : (c.daysLeft != null ? c.daysLeft + ' 天后到期' : '有效')
+        return '<span class="badge ' + cls + ' me-1 mb-1" title="' + esc(tip) + '"><i class="bi bi-patch-check me-1"></i>' + esc(c.certName) + '</span>'
+      }).join('')
+    }
+
+    function renderWorkerDetail(w) {
+      if (!w) { $('#dm-selected').html('<div class="text-secondary small">请选择左侧维修人员查看排班与证书</div>'); return }
+      var strip = ''
+      for (var i = 0; i < 7; i++) {
+        var d = new Date(); d.setDate(d.getDate() + i)
+        var key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+        var list = (w.weekSchedule || []).filter(function (x) { return x.date === key })
+        strip += '<div class="hl-week-cell' + (i === 0 ? ' today' : '') + '"><div class="hl-week-day">' + (i === 0 ? '今天' : key.slice(5)) + '</div>' +
+          (list.length ? list.map(shiftChip).join('') : '<div class="hl-week-off">休</div>') + '</div>'
+      }
+      var warn = ''
+      if (w.state === 'rest') warn = '<div class="small text-danger mt-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>该人员当前<b>非当班（休息）</b>，强制派单需二次确认</div>'
+      else if (w.overloaded) warn = '<div class="small text-danger mt-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>该人员当班但<b>在工已达 ' + w.inHand + ' 单</b>，建议另选他人</div>'
+      else if (!w.available) warn = '<div class="small text-warning mt-1"><i class="bi bi-exclamation-triangle me-1"></i>该人员当前不可派</div>'
+      $('#dm-selected').html(
+        '<div class="d-flex justify-content-between align-items-start gap-2">' +
+        '<div><div class="fw-bold" style="font-size:17px">' + esc(w.name) + ' <span class="small text-secondary fw-normal">' + esc(w.staffNo || '') + '</span></div>' +
+        '<div class="small text-secondary mt-1">' + esc(w.trade || '') + ' · ' + esc(w.skillLevel || '') + ' · 在工 <b class="text-' + (w.inHand >= 3 ? 'danger' : 'primary') + '">' + (w.inHand || 0) + '</b> 单</div></div>' + stateBadge(w) + '</div>' +
+        '<div class="hl-soft small mt-2"><i class="bi bi-clock-history me-1"></i>最早就绪：<b>' + esc(w.earliestReady || '—') + '</b>' +
+        (w.shiftLabel ? '<div class="mt-1"><i class="bi bi-calendar-check me-1"></i>今日班次：' + esc(w.shiftLabel) + '</div>' : '') +
+        (w.nextShift ? '<div class="mt-1"><i class="bi bi-arrow-right-circle me-1"></i>下一班次：' + esc(w.nextShift) + '</div>' : '') + '</div>' +
+        '<div class="mt-2"><div class="small fw-bold mb-1">近 7 天排班</div><div class="hl-week-strip">' + strip + '</div></div>' +
+        '<div class="mt-2"><div class="small fw-bold mb-1">持证情况</div>' + certChips(w) + '</div>' +
+        warn +
+        '<div class="mt-2 d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" target="_blank" href="' + window.HL.rel('admin/staff.html') + '?type=worker&id=' + w.id + '"><i class="bi bi-person-vcard me-1"></i>查看完整档案</a>' +
+        '<a class="btn btn-sm btn-outline-secondary" href="' + window.HL.rel('admin/schedule.html') + '" target="_blank"><i class="bi bi-calendar-week me-1"></i>排班表</a></div>'
+      )
+    }
+
+    function selectWorker(id) {
+      selectedWorkerId = id
+      var w = workersCache.find(function (x) { return x.id === id })
+      $('#dm-workers .hl-worker-option').removeClass('selected')
+      $('#dm-workers .hl-worker-option[data-wid="' + id + '"]').addClass('selected')
+      renderWorkerDetail(w)
+      // 强制派单确认提示
+      if (w && (w.state === 'rest' || w.overloaded)) {
+        $('#dm-warn').html('<div class="alert alert-danger mb-0 py-2 small"><i class="bi bi-exclamation-octagon-fill me-1"></i>所选人员 ' + esc(w.name) + ' ' + (w.state === 'rest' ? '当前<b>休息（非当班）</b>' : '当班但<b>在工已满 ' + w.inHand + ' 单</b>') + '，点击「确认派单」时需二次确认。</div>')
+      } else {
+        $('#dm-warn').html('')
+      }
+    }
+
+    window.__selectWorker = selectWorker
+
+    function openDispatch(id) {
+      dispatchId = id
+      selectedWorkerId = null
+      $('#dm-workers').html('<div class="text-center text-secondary small py-4"><span class="spinner-border spinner-border-sm me-2"></span>加载维修人员…</div>')
+      $('#dm-selected').html('<div class="text-secondary small">请选择左侧维修人员查看排班与证书</div>')
+      $('#dm-warn').html('')
+      window.HL.api.order.detail(id).then(function (o) {
+        $('#dm-title').text('派单 · ' + o.orderNo)
+        $('#dm-info').html('<b>' + esc(o.ownerName) + '</b> ' + esc(o.room) + ' · ' + esc(o.faultType) + (o.priority >= 1 ? ' <span class="badge bg-danger">紧急/特急</span>' : '') +
+          (o.photos && o.photos.length ? ' <span class="badge bg-light text-dark border"><i class="bi bi-camera me-1"></i>' + o.photos.length + ' 张现场照片</span>' : ''))
+        window.HL.api.order.workers({ faultType: o.faultType }).then(function (workers) {
+          workersCache = workers || []
+          if (!workersCache.length) {
+            $('#dm-workers').html('<div class="hl-empty small">暂无维修人员</div>')
+            return
+          }
+          $('#dm-workers').html(workersCache.map(function (w) {
+            var initials = (w.name || '?').slice(0, 1)
+            return '<div class="hl-worker-option' + (w.overloaded || w.state === 'rest' ? ' is-warn' : '') + '" data-wid="' + w.id + '" role="button" tabindex="0">' +
+              '<span class="hl-worker-avatar" style="background:' + (w.state === 'rest' ? '#94a3b8' : w.state === 'busy' ? '#f59e0b' : '#0e7490') + '">' + esc(initials) + '</span>' +
+              '<div class="flex-grow-1 min-w-0">' +
+              '<div class="d-flex flex-wrap align-items-center gap-1"><span class="fw-bold">' + esc(w.name) + '</span>' +
+              '<span class="badge bg-light text-dark border">' + esc(w.skillLevel || '') + '</span>' +
+              (w.match ? '<span class="badge bg-warning text-dark">★ 工种匹配</span>' : '') +
+              stateBadge(w) + '</div>' +
+              '<div class="small text-secondary mt-1">' + esc(w.trade || '') + ' · 在工 <b>' + (w.inHand || 0) + '</b> 单 · ' + (w.shiftLabel ? esc(w.shiftLabel) : '今日无班次') + '</div>' +
+              '</div></div>'
+          }).join(''))
+          // 默认选中推荐人员（列表已按 匹配→当班→在工少 排序）
+          var first = workersCache[0]
+          selectWorker(first.id)
+          if (first.match) $('#dm-duty').html('<div class="text-success mb-1"><i class="bi bi-stars me-1"></i>已优先选中工种匹配的维修人员</div>今日当班：' + workersCache.filter(function (w) { return w.onDuty }).map(function (w) { return esc(w.name) + (w.shiftLabel ? '（' + esc(w.shiftLabel) + '）' : '') }).join('、')) 
+          else $('#dm-duty').html('今日当班：' + (workersCache.filter(function (w) { return w.onDuty }).map(function (w) { return esc(w.name) + (w.shiftLabel ? '（' + esc(w.shiftLabel) + '）' : '') }).join('、') || '暂无排班'))
+          $('#dm-duty').prepend('<div class="small text-secondary mb-1"><i class="bi bi-info-circle me-1"></i>状态依据：今日排班 + 在手工单数（≥3 单提示已满）；非当班允许强制派单</div>')
+        }).catch(function (err) {
+          $('#dm-workers').html('<div class="alert alert-danger mb-0 small">' + esc(err.message) + '</div>')
+        })
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('dispatchModal')).show()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    }
+
+    $(document).on('click', '#dm-workers .hl-worker-option', function () { selectWorker(Number($(this).attr('data-wid'))) })
+    $(document).on('keydown', '#dm-workers .hl-worker-option', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectWorker(Number($(this).attr('data-wid'))) }
+    })
+
+    $('#dm-confirm').on('click', function () {
+      var w = workersCache.find(function (x) { return x.id === selectedWorkerId })
+      if (!w) { window.HL.toast('请选择维修人员', 'warning'); return }
+      if (w.state === 'rest' || w.overloaded) {
+        var why = w.state === 'rest' ? '当前处于「休息（非当班）」状态' : '当班但在工已达 ' + w.inHand + ' 单'
+        if (!window.confirm(w.name + ' ' + why + '。\n确定仍要强制派单吗？')) return
+      }
+      var btn = $(this).prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>派单中…')
+      window.HL.api.order.dispatch({ id: dispatchId, workerId: w.id, workerName: w.name, operatorName: user.name }).then(function () {
+        window.HL.toast('派单成功：' + w.name + '（' + (w.state === 'onDuty' ? '当班' : w.state === 'busy' ? '当班·在工已满·强制派单' : '休息·强制派单') + '）', 'success', 4000)
+        bootstrap.Modal.getInstance(document.getElementById('dispatchModal')).hide()
+        renderList(); renderStats()
+      }).catch(function (err) {
+        window.HL.toast(err.message, 'danger')
+      }).then(function () {
+        btn.prop('disabled', false).html('<i class="bi bi-send me-1"></i>确认派单')
+      })
+    })
+
+    // 一键生成随机工单（仅纯前端 Mock 演示模式可用）
+    $('#btn-demo').on('click', function () {
+      if (!window.HL.USE_MOCK) { window.HL.toast('该功能仅用于纯前端演示模式', 'warning'); return }
+      var owners = window.HL.db.findMany('owners')
+      var owner = window.HL.pick(owners)
+      window.HL.api.order.demoCreate(owner.id).then(function (o) {
+        window.HL.toast('已生成演示工单：' + o.orderNo, 'success')
+        renderList(); renderStats()
+      })
+    })
+    // 重置演示数据（仅纯前端 Mock 演示模式可用；后端模式数据由 reset-db 脚本重置）
+    $('#btn-reset-demo').on('click', function () {
+      if (!window.HL.USE_MOCK) { window.HL.toast('后端模式请执行 node scripts/reset-db.mjs 重置数据', 'warning'); return }
+      if (!confirm('确认重置全部演示数据？当前页面内的修改将丢失。')) return
+      window.HL.db.reset()
+      window.HL.toast('演示数据已重置', 'success')
+      renderList(); renderStats()
+    })
+
+    // 详情（时间线 + 留档 + 评价）
+    function openDetail(id) {
+      window.HL.api.order.detail(id).then(function (o) {
+        var statusMap = { 0: '待处理', 1: '处理中', 2: '已完成' }
+        $('#d-title').text('工单 ' + o.orderNo + ' · ' + statusMap[o.status])
+        var html = '<div class="row g-3 mb-3">' +
+          '<div class="col-md-3"><div class="text-secondary small">业主</div><b>' + esc(o.ownerName) + '</b></div>' +
+          '<div class="col-md-3"><div class="text-secondary small">房号</div><b>' + esc(o.room) + '</b></div>' +
+          '<div class="col-md-3"><div class="text-secondary small">故障类型</div><b>' + esc(o.faultType) + '</b></div>' +
+          '<div class="col-md-3"><div class="text-secondary small">紧急程度</div>' + C.priorityTag(o.priority) + '</div>' +
+          '<div class="col-12"><div class="text-secondary small">故障描述</div><div>' + esc(o.description) + '</div></div>' +
+          (o.photos && o.photos.length ? '<div class="col-12"><div class="text-secondary small mb-1"><i class="bi bi-camera me-1"></i>故障现场照片（' + o.photos.length + ' 张，点击放大）</div>' + C.photoWall(o.photos, window.HL.fileUrl) + '</div>' : '<div class="col-12"><div class="alert alert-warning py-2 small mb-0"><i class="bi bi-camera-slash me-1"></i>该工单暂无现场照片</div></div>') +
+          '</div>'
+        html += '<div class="fw-bold mb-2"><i class="bi bi-clock-history me-1 text-primary"></i>操作日志（状态机：待处理→处理中→已完成）</div><div class="ps-2">'
+        html += o.log.slice().reverse().map(function (l, i) {
+          return '<div class="d-flex gap-2 mb-2"><i class="bi bi-' + (i === 0 ? 'check-circle-fill text-success' : 'circle text-secondary') + ' mt-1"></i>' +
+            '<div><div class="fw-bold">' + esc(l.action) + ' <span class="text-secondary small fw-normal">· ' + esc(l.by) + '</span></div>' +
+            '<div class="small text-secondary">' + fmt.datetime(l.time) + (l.note ? ' · ' + esc(l.note) : '') + '</div></div></div>'
+        }).join('') + '</div>'
+        if (o.status === 2) {
+          html += '<div class="mt-2 mb-2">' + (o.ownerAccepted === 1
+            ? '<span class="badge bg-success"><i class="bi bi-patch-check-fill me-1"></i>业主已验收</span> <span class="small text-secondary">' + fmt.datetime(o.acceptedTime || '') + (o.acceptNote ? ' · ' + esc(o.acceptNote) : '') + '</span>'
+            : o.ownerAccepted === 2
+              ? '<span class="badge bg-warning text-dark"><i class="bi bi-arrow-repeat me-1"></i>业主申请返修</span> <span class="small text-secondary">' + esc(o.acceptNote || '') + '</span>'
+              : '<span class="badge bg-light text-dark border">业主待验收</span> <span class="small text-secondary">业主可在「我的报修」中确认验收或申请返修</span>') + '</div>'
+        }
+        if (o.archive) {
+          html += '<div class="fw-bold mb-2 mt-3"><i class="bi bi-archive me-1 text-primary"></i>维修留档</div>' +
+            '<div class="alert alert-light border">' + esc(o.archive.workerName) + ' · ' + fmt.datetime(o.archive.repairTime) + '<br>' + esc(o.archive.content) +
+            (o.archive.materials && o.archive.materials.length ? '<div class="small text-secondary mt-1">物资：' + o.archive.materials.map(function (m) { return m.name + '×' + m.qty }).join('、') + '</div>' : '') +
+            (o.archive.photos && o.archive.photos.length
+              ? '<div class="mt-2"><div class="small text-secondary mb-1"><i class="bi bi-camera me-1"></i>完工现场照片（' + o.archive.photos.length + ' 张，点击放大）</div>' + C.photoWall(o.archive.photos, window.HL.fileUrl) + '</div>'
+              : '<div class="small text-secondary mt-1"><i class="bi bi-camera-slash me-1"></i>暂无完工照片</div>') + '</div>'
+        }
+        if (o.evaluation) {
+          html += '<div class="fw-bold mb-2"><i class="bi bi-star-fill me-1 text-warning"></i>业主评价 ' + C.stars(o.evaluation.score) + '</div>' +
+            '<div class="alert alert-light border">' + esc(o.evaluation.content || '（无文字）') + '<div class="small text-secondary mt-1">' + fmt.datetime(o.evaluation.time) + '</div></div>'
+        }
+        $('#d-body').html(html)
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('detailModal')).show()
+      })
+    }
+
+    /** 分页条 */
+    function renderPager() {
+      var pages = Math.max(Math.ceil(total / pageSize), 1)
+      var html = '<li class="page-item' + (page <= 1 ? ' disabled' : '') + '"><a class="page-link" href="javascript:void(0)" data-p="' + (page - 1) + '">上一页</a></li>'
+      for (var i = 1; i <= pages; i++) {
+        if (pages > 9 && Math.abs(i - page) > 3 && i !== 1 && i !== pages) { continue }
+        html += '<li class="page-item' + (i === page ? ' active' : '') + '"><a class="page-link" href="javascript:void(0)" data-p="' + i + '">' + i + '</a></li>'
+      }
+      html += '<li class="page-item' + (page >= pages ? ' disabled' : '') + '"><a class="page-link" href="javascript:void(0)" data-p="' + (page + 1) + '">下一页</a></li>'
+      html += '<li class="page-item disabled"><span class="page-link">共 ' + total + ' 条</span></li>'
+      $('#order-pager').html(html)
+    }
+    $(document).on('click', '#order-pager a[data-p]', function () {
+      var p = Number($(this).data('p'))
+      if (p < 1) return
+      page = p
+      renderList()
+    })
+
+    /** 取消工单 */
+    $(document).on('click', '[data-cancel]', function () {
+      var id = Number($(this).data('cancel'))
+      var reason = window.prompt('请输入取消原因（如：重复报修 / 业主自行处理 / 误报）')
+      if (reason === null) return
+      if (!reason.trim()) { window.HL.toast('请填写取消原因', 'warning'); return }
+      window.HL.api.order.cancel({ id: id, reason: reason.trim() }).then(function (msg) {
+        window.HL.toast(msg || '工单已取消', 'success')
+        renderList(); renderStats()
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+
+    /** 转派工单 */
+    $(document).on('click', '[data-reassign]', function () {
+      var id = Number($(this).data('reassign'))
+      window.HL.api.order.workers({}).then(function (workers) {
+        var options = (workers || []).map(function (w) {
+          return '<option value="' + w.id + '">' + w.name + '（' + (w.trade || '') + '，在手工单 ' + (w.inHand || 0) + '）' + (w.match ? ' ★匹配' : '') + '</option>'
+        }).join('')
+        var newWorkerId = window.prompt('转派给哪位维修人员？可输入序号：\n' + (workers || []).map(function (w, i) { return (i + 1) + '. ' + w.name + '（在工 ' + (w.inHand || 0) + '）' }).join('\n'))
+        if (newWorkerId === null) return
+        var idx = Number(newWorkerId) - 1
+        var target = (workers || [])[idx]
+        if (!target) { window.HL.toast('序号无效', 'warning'); return }
+        var reason = window.prompt('转派原因') || ''
+        window.HL.api.order.reassign({ id: id, workerId: target.id, reason: reason }).then(function () {
+          window.HL.toast('已转派给 ' + target.name, 'success')
+          renderList()
+        }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+        void options
+      }).catch(function (err) { window.HL.toast(err.message, 'danger') })
+    })
+
+    /** 单条自动派单 */
+    $(document).on('click', '[data-autodispatch]', function () {
+      var id = Number($(this).data('autodispatch'))
+      var btn = $(this).prop('disabled', true)
+      window.HL.api.order.autoDispatch({ id: id }).then(function (r) {
+        window.HL.toast('已自动派单给 ' + r.workerName + '（' + r.strategy + '）', 'success', 5000)
+        renderList(); renderStats()
+      }).catch(function (err) {
+        window.HL.toast(err.message, 'danger')
+        btn.prop('disabled', false)
+      })
+    })
+
+    /** 一键自动派单全部待处理 */
+    $('#btn-auto-all-orders').on('click', function () {
+      if (!window.confirm('将按「工种匹配 → 当班优先 → 在工最少」为全部待处理工单自动接单并派单，确认继续？')) return
+      var btn = $(this).prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>派单中…')
+      window.HL.api.order.autoDispatchAll().then(function (r) {
+        window.HL.toast('自动派单完成：成功 ' + r.dispatched + ' 单，失败 ' + r.failed + ' 单', r.failed ? 'warning' : 'success', 5000)
+        renderList(); renderStats()
+      }).catch(function (err) {
+        window.HL.toast(err.message, 'danger')
+      }).then(function () {
+        btn.prop('disabled', false).html('<i class="bi bi-magic me-1"></i>一键自动派单')
+      })
+    })
+
+    /** 导出当前筛选条件 */
+    $('#btn-export').on('click', function () {
+      var url = window.HL.exportUrl('/api/order/export', {
+        status: $('#f-status').val(), building: $('#f-building').val(),
+        priority: $('#f-priority').val(), keyword: $('#f-keyword').val().trim()
+      })
+      window.open(url, '_blank')
+    })
+    // 消息通知跳转：?orderId=xx 自动打开工单详情
+    var __autoOrderId = new URLSearchParams(location.search).get('orderId')
+    if (__autoOrderId) {
+      setTimeout(function () { openDetail(Number(__autoOrderId)) }, 400)
+    }
+
+    renderStats()
+    renderList()
+  })
+  </script>
+</body>
+</html>

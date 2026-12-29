@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffedd5"/><stop offset="1" stop-color="#fdba74"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" fill="url(#bg)"/>
+  <g opacity=".5"><circle cx="560" cy="60" r="90" fill="#ffffff"/><circle cx="40" cy="390" r="110" fill="#ffffff"/></g>
+  <rect x="150" y="180" width="360" height="170" rx="15" fill="#475569"/><rect x="150" y="180" width="360" height="35" rx="15" fill="#64748b"/><circle cx="240" cy="250" r="46" fill="#1e293b"/><circle cx="240" cy="250" r="30" fill="#f97316"/><circle cx="410" cy="250" r="46" fill="#1e293b"/><circle cx="410" cy="250" r="30" fill="#f97316"/><path d="M240 250 c-20 -32 12 -46 4 -76 c34 30 42 52 0 76z" fill="#fde047"/>
+  <rect x="0" y="376" width="640" height="44" fill="#0f172a" opacity=".62"/>
+  <text x="20" y="405" font-family="Microsoft YaHei, sans-serif" font-size="20" fill="#f8fafc">燃气问题 · 现场照片（演示占位图 1）</text>
+  <text x="620" y="405" text-anchor="end" font-family="Microsoft YaHei, sans-serif" font-size="15" fill="#cbd5e1">湖畔林语</text>
+</svg>

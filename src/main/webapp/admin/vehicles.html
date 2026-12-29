@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>车辆出入 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=4aa938-mxrarq40">
+  <style>
+    .veh-ellipsis { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .veh-actions { white-space: nowrap; }
+    .veh-plate { letter-spacing: .4px; }
+  </style>
+</head>
+<body data-roles="logistics,sysadmin" data-title="车辆出入">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <div class="row g-3 mb-2" id="vehicle-stats"></div>
+
+        <div class="hl-card">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="hl-card-title mb-0"><i class="bi bi-car-front text-primary"></i>车辆与车位管理</div>
+            <div class="small text-secondary"><i class="bi bi-info-circle me-1"></i>车位与车辆档案由后勤管理员 / 系统管理员维护，保安可在门岗工作台执行放行</div>
+          </div>
+
+          <ul class="nav nav-tabs mb-3" id="veh-tabs">
+            <li class="nav-item"><button type="button" class="nav-link active" data-tab="space"><i class="bi bi-p-square me-1"></i>车位台账</button></li>
+            <li class="nav-item"><button type="button" class="nav-link" data-tab="vehicles"><i class="bi bi-car-front me-1"></i>车辆档案</button></li>
+            <li class="nav-item"><button type="button" class="nav-link" data-tab="access"><i class="bi bi-clock-history me-1"></i>出入记录</button></li>
+          </ul>
+
+          <!-- ① 车位台账 -->
+          <div id="tab-space">
+            <div class="hl-toolbar">
+              <select class="form-select form-select-sm" style="width:170px" id="sp-area" aria-label="车位区域"><option value="">全部区域</option></select>
+              <select class="form-select form-select-sm" style="width:125px" id="sp-status" aria-label="车位状态">
+                <option value="">全部状态</option><option value="空闲">空闲</option><option value="已绑定">已绑定</option><option value="维修">维修</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="sp-reset"><i class="bi bi-arrow-counterclockwise me-1"></i>重置筛选</button>
+              <button type="button" class="btn btn-sm btn-primary ms-auto" id="btn-add-space"><i class="bi bi-plus-lg me-1"></i>新增车位</button>
+            </div>
+            <div id="space-list"></div>
+          </div>
+
+          <!-- ② 车辆档案 -->
+          <div id="tab-vehicles" style="display:none">
+            <div class="hl-toolbar">
+              <input type="text" class="form-control form-control-sm" style="width:230px" id="ve-keyword" placeholder="搜索车牌 / 业主 / 电话 / 车位" autocomplete="off">
+              <select class="form-select form-select-sm" style="width:125px" id="ve-type" aria-label="车辆类型">
+                <option value="">全部类型</option><option value="月租">月租</option><option value="临停">临停</option><option value="访客">访客</option>
+              </select>
+              <select class="form-select form-select-sm" style="width:130px" id="ve-status" aria-label="档案状态">
+                <option value="">全部状态</option><option value="正常">正常</option><option value="即将到期">即将到期</option><option value="已过期">已过期</option><option value="黑名单">黑名单</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="ve-reset"><i class="bi bi-arrow-counterclockwise me-1"></i>重置筛选</button>
+              <button type="button" class="btn btn-sm btn-primary ms-auto" id="btn-add-vehicle"><i class="bi bi-plus-lg me-1"></i>新增车辆</button>
+            </div>
+            <div id="vehicle-list"></div>
+          </div>
+
+          <!-- ③ 出入记录 -->
+          <div id="tab-access" style="display:none">
+            <div class="hl-toolbar">
+              <input type="date" class="form-control form-control-sm" style="width:155px" id="ac-date" aria-label="出入日期">
+              <select class="form-select form-select-sm" style="width:120px" id="ac-direction" aria-label="通行方向">
+                <option value="">全部方向</option><option value="IN">入场</option><option value="OUT">出场</option>
+              </select>
+              <input type="text" class="form-control form-control-sm" style="width:220px" id="ac-keyword" placeholder="搜索车牌 / 通道 / 放行方式 / 操作人" autocomplete="off">
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="ac-reset"><i class="bi bi-arrow-counterclockwise me-1"></i>重置筛选</button>
+              <button type="button" class="btn btn-sm btn-primary ms-auto" id="btn-add-access"><i class="bi bi-plus-lg me-1"></i>手动登记出入</button>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+              <span class="small text-secondary"><i class="bi bi-info-circle me-1"></i>按出入时间倒序展示最近 50 条；日期留空表示不限日期。</span>
+            </div>
+            <div id="access-list"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 车位新增/编辑 Modal -->
+  <div class="modal fade" id="spaceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title" id="space-modal-title"><i class="bi bi-p-square me-1 text-primary"></i>新增车位</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="space-id">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="sp-code">车位编号 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="sp-code" maxlength="20" placeholder="如：A-001">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="sp-area-input">所属区域</label>
+              <input type="text" class="form-control" id="sp-area-input" list="space-area-options" maxlength="30" placeholder="如：地下车库A区">
+              <datalist id="space-area-options"></datalist>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="sp-type">车位类型</label>
+              <select class="form-select" id="sp-type"><option value="地下">地下</option><option value="地上">地上</option></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="sp-status-input">车位状态</label>
+              <select class="form-select" id="sp-status-input"><option value="空闲">空闲</option><option value="已绑定">已绑定</option><option value="维修">维修</option></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="sp-plate">绑定车牌</label>
+              <input type="text" class="form-control" id="sp-plate" maxlength="20" placeholder="状态为“已绑定”时填写">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="sp-owner">绑定业主</label>
+              <input type="text" class="form-control" id="sp-owner" maxlength="50" placeholder="业主姓名">
+            </div>
+            <div class="col-12">
+              <div class="alert alert-light border small mb-0"><i class="bi bi-lightbulb me-1 text-warning"></i>选择“空闲”或“维修”时，绑定车牌与业主不会保存；需要绑定请将状态改为“已绑定”。</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="space-save">保存车位</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 车辆新增/编辑 Modal -->
+  <div class="modal fade" id="vehicleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title" id="vehicle-modal-title"><i class="bi bi-car-front me-1 text-primary"></i>新增车辆</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="veh-id">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="veh-plate">车牌号 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control veh-plate" id="veh-plate" maxlength="20" placeholder="如：赣G·0077A">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="veh-type">车辆类型</label>
+              <select class="form-select" id="veh-type"><option value="月租">月租</option><option value="临停">临停</option><option value="访客">访客</option></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="veh-status">档案状态</label>
+              <select class="form-select" id="veh-status"><option value="正常">正常</option><option value="即将到期">即将到期</option><option value="已过期">已过期</option><option value="黑名单">黑名单</option></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="veh-owner">关联业主 <span class="small fw-normal text-secondary">（用于业主端“我的车辆”）</span></label>
+              <select class="form-select" id="veh-owner"></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="veh-owner-name">业主姓名</label>
+              <input type="text" class="form-control" id="veh-owner-name" maxlength="50" placeholder="选择关联业主后自动带出，也可手工填写">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="veh-space">绑定车位</label>
+              <input type="text" class="form-control" id="veh-space" list="veh-space-options" maxlength="20" placeholder="如：A-001">
+              <datalist id="veh-space-options"></datalist>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="veh-phone">联系电话</label>
+              <input type="text" class="form-control" id="veh-phone" maxlength="20" placeholder="业主或车主电话">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="veh-valid">月租有效期至</label>
+              <input type="date" class="form-control" id="veh-valid">
+              <div class="form-text">仅月租车辆需要填写；到期前 30 天自动标为“即将到期”。</div>
+            </div>
+            <div class="col-12">
+              <div class="alert alert-light border small mb-0">
+                <i class="bi bi-lightbulb me-1 text-warning"></i>修改车辆类型或有效期时，档案状态会自动按有效期推算；如需列入黑名单，请手动将状态选为“黑名单”。
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="vehicle-save">保存车辆</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 手动登记出入 Modal -->
+  <div class="modal fade" id="accessModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-pencil-square me-1 text-primary"></i>手动登记出入</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="ac-plate">车牌号 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control veh-plate" id="ac-plate" maxlength="20" placeholder="如：赣G·0077A">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="ac-direction-new">通行方向</label>
+              <select class="form-select" id="ac-direction-new"><option value="IN">入场</option><option value="OUT">出场</option></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="ac-gate">通道 / 门岗</label>
+              <select class="form-select" id="ac-gate"><option value="南门">南门</option><option value="北门">北门</option></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="ac-way">放行方式</label>
+              <select class="form-select" id="ac-way">
+                <option value="人工放行">人工放行</option><option value="月租自动">月租自动</option>
+                <option value="临停">临停</option><option value="访客登记">访客登记</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="ac-fee">费用（元）</label>
+              <input type="number" class="form-control" id="ac-fee" min="0" max="999999.99" step="0.01" value="0">
+              <div class="form-text">临停出场一般为 10 元/次，可按实际收费调整。</div>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="ac-remark">备注</label>
+              <input type="text" class="form-control" id="ac-remark" maxlength="200" placeholder="如：道闸故障，人工抬杆放行">
+            </div>
+            <div class="col-12">
+              <div class="alert alert-light border small mb-0"><i class="bi bi-info-circle me-1"></i>手动登记仅补录出入流水，不改变车辆档案状态，也不会自动计费。</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="access-save">确认登记</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/guard.js?v=4aa938-mxrarq40"></script>
+  <script src="../assets/js/layout-admin.js?v=4aa938-mxrarq40"></script>
+  <script>
+  $(function () {
+    'use strict'
+    var C = window.HL.C, esc = window.HL.escapeHtml, fmt = window.HL.fmt, D = window.HL.DICT
+    var api = window.HL.api.vehicle
+    var toast = window.HL.toast
+
+    var state = {
+      spaces: [], allSpaces: [], vehicles: [], access: [], owners: [], ownersLoaded: false,
+      seq: { stats: 0, space: 0, vehicle: 0, access: 0 }
+    }
+
+    function pad(n) { return String(n).padStart(2, '0') }
+    function dstr(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) }
+    function parseYmd(s) {
+      var p = String(s || '').split('-')
+      return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]))
+    }
+    function todayStr() { return dstr(new Date()) }
+    function findById(list, id) {
+      for (var i = 0; i < list.length; i++) { if (Number(list[i].id) === Number(id)) return list[i] }
+      return null
+    }
+    function modalEl(id) { return document.getElementById(id) }
+    function showModal(id) { bootstrap.Modal.getOrCreateInstance(modalEl(id)).show() }
+    function hideModal(id) {
+      var el = modalEl(id)
+      if (!el) return
+      var m = bootstrap.Modal.getInstance(el)
+      if (m) m.hide()
+    }
+    function loadingHtml(text) {
+      return '<div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-1"></span>' + esc(text || '加载中…') + '</div>'
+    }
+    function withBusy($btn, task, loadingText) {
+      if ($btn.data('busy')) return Promise.resolve()
+      var oldHtml = $btn.html()
+      $btn.data('busy', true).prop('disabled', true)
+        .html('<span class="spinner-border spinner-border-sm me-1"></span>' + esc(loadingText || '处理中…'))
+      return Promise.resolve().then(task).catch(function (err) {
+        toast((err && err.message) || '操作失败，请稍后重试', 'danger')
+      }).then(function () {
+        $btn.data('busy', false).prop('disabled', false)
+        if ($btn.closest('body').length) $btn.html(oldHtml)
+      })
+    }
+    function failLoad(err, $target, retryKey) {
+      var msg = (err && err.message) || '加载失败，请稍后重试'
+      toast(msg, 'danger')
+      if ($target && $target.length) {
+        $target.html('<div class="alert alert-light border text-center text-danger mb-0 py-4"><i class="bi bi-cloud-slash me-1"></i>' +
+          esc(msg) + ' <button type="button" class="btn btn-sm btn-outline-primary ms-2" data-retry="' + esc(retryKey || 'all') + '">重新加载</button></div>')
+      }
+    }
+
+    // ==================== 统计卡片 ====================
+    function loadStats() {
+      var seq = ++state.seq.stats
+      return api.stats().then(function (d) {
+        if (seq !== state.seq.stats) return
+        d = d || {}
+        var fee = Number(d.feeToday || 0)
+        $('#vehicle-stats').html(
+          '<div class="col-6 col-md-4 col-xl-3">' + C.statCard({ title: '车位总数', value: Number(d.spaceTotal || 0), icon: 'bi-p-square', color: 'stat-card--cyan', extra: '车位台账总数' }) + '</div>' +
+          '<div class="col-6 col-md-4 col-xl-3">' + C.statCard({ title: '已绑定车位', value: Number(d.spaceBound || 0), icon: 'bi-lock', color: 'stat-card--purple', extra: '已关联车牌 / 业主' }) + '</div>' +
+          '<div class="col-6 col-md-4 col-xl-3">' + C.statCard({ title: '空闲车位', value: Number(d.spaceFree || 0), icon: 'bi-unlock', color: 'stat-card--green', extra: '可分配使用' }) + '</div>' +
+          '<div class="col-6 col-md-4 col-xl-3">' + C.statCard({ title: '车辆总数', value: Number(d.vehicleTotal || 0), icon: 'bi-car-front', color: 'stat-card--slate', extra: '月租 / 临停 / 访客' }) + '</div>' +
+          '<div class="col-6 col-md-4 col-xl-3">' + C.statCard({ title: '即将到期', value: Number(d.expiring || 0), icon: 'bi-exclamation-triangle', color: 'stat-card--orange', extra: '30 天内月租到期' }) + '</div>' +
+          '<div class="col-6 col-md-4 col-xl-3">' + C.statCard({ title: '已过期', value: Number(d.expired || 0), icon: 'bi-x-octagon', color: 'stat-card--red', extra: '需提醒续费' }) + '</div>' +
+          '<div class="col-6 col-md-4 col-xl-3">' + C.statCard({ title: '今日进出', value: Number(d.accessToday || 0), icon: 'bi-arrow-left-right', color: 'stat-card--cyan', extra: '今日出入记录数' }) + '</div>' +
+          '<div class="col-6 col-md-4 col-xl-3">' + C.statCard({ title: '今日收费', value: '¥' + fee.toFixed(2), icon: 'bi-cash-coin', color: 'stat-card--green', extra: '今日临停收费合计' }) + '</div>'
+        )
+      }).catch(function (err) {
+        if (seq !== state.seq.stats) return
+        failLoad(err, $('#vehicle-stats'), 'stats')
+      })
+    }
+
+    // ==================== 车位台账 ====================
+    function loadSpaceAreas() {
+      return api.space.list({}).then(function (list) {
+        state.allSpaces = list || []
+        var areas = []
+        state.allSpaces.forEach(function (s) {
+          if (s.area && areas.indexOf(s.area) === -1) areas.push(s.area)
+        })
+        var cur = $('#sp-area').val() || ''
+        $('#sp-area').html('<option value="">全部区域</option>' + areas.map(function (a) {
+          return '<option value="' + esc(a) + '">' + esc(a) + '</option>'
+        }).join(''))
+        $('#sp-area').val(areas.indexOf(cur) >= 0 ? cur : '')
+        $('#space-area-options').html(areas.map(function (a) { return '<option value="' + esc(a) + '"></option>' }).join(''))
+        $('#veh-space-options').html(state.allSpaces.map(function (s) {
+          return '<option value="' + esc(s.code) + '">' + esc(s.code + ' · ' + (s.area || '') + ' · ' + (s.status || '')) + '</option>'
+        }).join(''))
+        return state.allSpaces
+      }).catch(function (err) {
+        toast((err && err.message) || '车位区域加载失败', 'danger')
+        return []
+      })
+    }
+
+    function loadSpaces() {
+      var seq = ++state.seq.space
+      var params = { area: $('#sp-area').val() || '', status: $('#sp-status').val() || '' }
+      $('#space-list').html(loadingHtml('加载车位台账…'))
+      return api.space.list(params).then(function (list) {
+        if (seq !== state.seq.space) return
+        state.spaces = list || []
+        renderSpaces(params)
+      }).catch(function (err) {
+        if (seq !== state.seq.space) return
+        failLoad(err, $('#space-list'), 'spaces')
+      })
+    }
+
+    function renderSpaces(params) {
+      if (!state.spaces.length) {
+        $('#space-list').html(C.empty('暂无车位记录', (params.area || params.status) ? '当前筛选条件下没有车位，请调整筛选' : '点击右上角“新增车位”录入车位台账'))
+        return
+      }
+      var stBadge = { 空闲: 'bg-success', 已绑定: 'bg-primary', 维修: 'bg-warning text-dark' }
+      var html = '<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+        '<th>车位编号</th><th>所属区域</th><th>类型</th><th>状态</th><th>绑定车牌</th><th>绑定业主</th><th class="text-end veh-actions">操作</th></tr></thead><tbody>'
+      state.spaces.forEach(function (s) {
+        html += '<tr>' +
+          '<td class="fw-bold">' + esc(s.code) + '</td>' +
+          '<td>' + esc(s.area || '-') + '</td>' +
+          '<td><span class="badge bg-light text-dark border">' + esc(s.type || '-') + '</span></td>' +
+          '<td><span class="badge ' + (stBadge[s.status] || 'bg-secondary') + '">' + esc(s.status || '-') + '</span></td>' +
+          '<td class="veh-plate">' + (s.plateNo ? esc(s.plateNo) : '<span class="text-secondary">-</span>') + '</td>' +
+          '<td>' + (s.ownerName ? esc(s.ownerName) : '<span class="text-secondary">-</span>') + '</td>' +
+          '<td class="text-end veh-actions">' +
+            '<button type="button" class="btn btn-sm btn-outline-primary" data-edit-space="' + s.id + '"><i class="bi bi-pencil me-1"></i>编辑</button> ' +
+            '<button type="button" class="btn btn-sm btn-outline-danger" data-del-space="' + s.id + '"><i class="bi bi-trash me-1"></i>删除</button>' +
+          '</td></tr>'
+      })
+      html += '</tbody></table></div>'
+      $('#space-list').html(html)
+    }
+
+    function firstArea() {
+      for (var i = 0; i < state.allSpaces.length; i++) { if (state.allSpaces[i].area) return state.allSpaces[i].area }
+      return ''
+    }
+    function syncSpaceBoundFields(clearWhenOff) {
+      var bound = $('#sp-status-input').val() === '已绑定'
+      $('#sp-plate, #sp-owner').prop('disabled', !bound)
+      if (!bound && clearWhenOff) { $('#sp-plate, #sp-owner').val('') }
+    }
+    function openSpaceModal(space) {
+      $('#space-id').val(space ? space.id : '')
+      $('#space-modal-title').html('<i class="bi bi-p-square me-1 text-primary"></i>' + (space ? '编辑车位' : '新增车位'))
+      $('#sp-code').val(space ? space.code : '')
+      $('#sp-area-input').val(space ? (space.area || '') : firstArea())
+      $('#sp-type').val(space ? (space.type || '地下') : '地下')
+      $('#sp-status-input').val(space ? (space.status || '空闲') : '空闲')
+      $('#sp-plate').val(space ? (space.plateNo || '') : '')
+      $('#sp-owner').val(space ? (space.ownerName || '') : '')
+      syncSpaceBoundFields(false)
+      showModal('spaceModal')
+    }
+    function refreshSpaces() {
+      loadStats()
+      return loadSpaceAreas().then(function () { return loadSpaces() })
+    }
+
+    $('#btn-add-space').on('click', function () { openSpaceModal(null) })
+    $('#sp-status-input').on('change', function () { syncSpaceBoundFields(true) })
+    $(document).on('click', '[data-edit-space]', function () {
+      var s = findById(state.spaces, $(this).data('edit-space'))
+      if (!s) { toast('车位数据已变化，请刷新后重试', 'warning'); return }
+      openSpaceModal(s)
+    })
+    $('#space-save').on('click', function () {
+      var id = Number($('#space-id').val() || 0)
+      var code = $('#sp-code').val().trim()
+      var status = $('#sp-status-input').val()
+      if (!code) { toast('请填写车位编号', 'warning'); return }
+      if (status === '已绑定' && !$('#sp-plate').val().trim()) {
+        toast('已绑定车位请填写绑定车牌', 'warning')
+        return
+      }
+      var bound = status === '已绑定'
+      var payload = {
+        id: id || undefined, code: code, area: $('#sp-area-input').val().trim(),
+        type: $('#sp-type').val(), status: status,
+        plateNo: bound ? $('#sp-plate').val().trim() : '',
+        ownerName: bound ? $('#sp-owner').val().trim() : ''
+      }
+      withBusy($(this), function () {
+        return api.space.save(payload).then(function () {
+          toast(id ? '车位已更新' : '车位已新增', 'success')
+          hideModal('spaceModal')
+          if (!id) { $('#sp-area').val(''); $('#sp-status').val('') }
+          refreshSpaces()
+        })
+      }, '保存中…')
+    })
+    $(document).on('click', '[data-del-space]', function () {
+      var id = Number($(this).data('del-space'))
+      var s = findById(state.spaces, id)
+      if (!confirm('确认删除车位「' + (s ? s.code : '') + '」？删除后不可恢复。')) return
+      withBusy($(this), function () {
+        return api.space.remove({ id: id }).then(function () {
+          toast('车位已删除', 'success')
+          refreshSpaces()
+        })
+      })
+    })
+    $('#sp-area, #sp-status').on('change', loadSpaces)
+    $('#sp-reset').on('click', function () {
+      $('#sp-area').val(''); $('#sp-status').val('')
+      loadSpaces()
+    })
+
+    // ==================== 车辆档案 ====================
+    function renderOwnerOptions() {
+      var html = '<option value="">不关联业主（临停 / 访客）</option>'
+      state.owners.forEach(function (o) {
+        html += '<option value="' + o.id + '">' + esc(o.name + ' · ' + (o.room || '-') + ' · ' + (o.phone || '-')) + '</option>'
+      })
+      $('#veh-owner').html(html)
+    }
+    function loadOwners() {
+      return api.owners({}).then(function (list) {
+        state.owners = list || []
+        state.ownersLoaded = true
+        renderOwnerOptions()
+        return state.owners
+      }).catch(function (err) {
+        toast((err && err.message) || '业主列表加载失败，可直接手工填写业主姓名', 'danger')
+        return []
+      })
+    }
+    function ensureOwners() {
+      if (state.ownersLoaded) { renderOwnerOptions(); return Promise.resolve(state.owners) }
+      return loadOwners()
+    }
+
+    function loadVehicles() {
+      var seq = ++state.seq.vehicle
+      var params = { keyword: $('#ve-keyword').val().trim(), status: $('#ve-status').val() || '', type: $('#ve-type').val() || '' }
+      $('#vehicle-list').html(loadingHtml('加载车辆档案…'))
+      return api.list(params).then(function (list) {
+        if (seq !== state.seq.vehicle) return
+        state.vehicles = list || []
+        renderVehicles(params)
+      }).catch(function (err) {
+        if (seq !== state.seq.vehicle) return
+        failLoad(err, $('#vehicle-list'), 'vehicles')
+      })
+    }
+
+    function validHint(v) {
+      if (!v.validUntil) return ''
+      if (v.type !== '月租') return ''
+      var diff = Math.round((parseYmd(v.validUntil).getTime() - parseYmd(todayStr()).getTime()) / 86400000)
+      if (diff < 0) return '<div class="small text-danger">已过期 ' + Math.abs(diff) + ' 天</div>'
+      if (diff === 0) return '<div class="small text-warning">今天到期</div>'
+      if (diff <= 30) return '<div class="small text-warning">还剩 ' + diff + ' 天</div>'
+      return '<div class="small text-secondary">剩余 ' + diff + ' 天</div>'
+    }
+    function renderVehicles(params) {
+      if (!state.vehicles.length) {
+        $('#vehicle-list').html(C.empty('暂无车辆档案', (params.keyword || params.status || params.type) ? '当前筛选条件下没有车辆，请调整筛选' : '点击右上角“新增车辆”建档'))
+        return
+      }
+      var html = '<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+        '<th>车牌号</th><th>业主 / 电话</th><th>类型</th><th>绑定车位</th><th>有效期至</th><th>档案状态</th><th class="text-end veh-actions">操作</th></tr></thead><tbody>'
+      state.vehicles.forEach(function (v) {
+        var rowCls = ''
+        if (v.status === '已过期' || v.status === '黑名单') rowCls = ' class="table-danger"'
+        else if (v.status === '即将到期') rowCls = ' class="table-warning"'
+        var warningIcon = v.status === '即将到期' ? ' <i class="bi bi-exclamation-triangle-fill text-warning" title="即将到期"></i>'
+          : v.status === '已过期' ? ' <i class="bi bi-x-octagon-fill text-danger" title="已过期"></i>'
+          : v.status === '黑名单' ? ' <i class="bi bi-slash-circle-fill text-danger" title="黑名单"></i>' : ''
+        html += '<tr' + rowCls + '>' +
+          '<td class="fw-bold veh-plate">' + esc(v.plateNo) + '</td>' +
+          '<td>' + esc(v.ownerName || '-') + '<div class="small text-secondary">' + esc(v.phone || '-') + '</div></td>' +
+          '<td><span class="badge ' + (D.vehicleType[v.type] || 'bg-secondary') + '">' + esc(v.type || '-') + '</span></td>' +
+          '<td class="small">' + (v.spaceCode ? esc(v.spaceCode) : '<span class="text-secondary">-</span>') + '</td>' +
+          '<td class="small">' + (v.validUntil ? esc(v.validUntil) : '<span class="text-secondary">-</span>') + validHint(v) + '</td>' +
+          '<td><span class="badge ' + (D.vehicleStatus[v.status] || 'bg-secondary') + '">' + esc(v.status || '-') + '</span>' + warningIcon + '</td>' +
+          '<td class="text-end veh-actions">' +
+            '<button type="button" class="btn btn-sm btn-outline-primary" data-edit-vehicle="' + v.id + '"><i class="bi bi-pencil me-1"></i>编辑</button> ' +
+            '<button type="button" class="btn btn-sm btn-outline-danger" data-del-vehicle="' + v.id + '"><i class="bi bi-trash me-1"></i>删除</button>' +
+          '</td></tr>'
+      })
+      html += '</tbody></table></div>'
+      $('#vehicle-list').html(html)
+    }
+
+    function deriveVehicleStatus(type, valid) {
+      if (type !== '月租' || !valid) return '正常'
+      var diff = Math.round((parseYmd(valid).getTime() - parseYmd(todayStr()).getTime()) / 86400000)
+      if (diff < 0) return '已过期'
+      if (diff <= 30) return '即将到期'
+      return '正常'
+    }
+    function syncVehicleTypeFields() {
+      var month = $('#veh-type').val() === '月租'
+      $('#veh-valid').prop('disabled', !month)
+      if (!month) $('#veh-valid').val('')
+    }
+    function autoVehicleStatus() {
+      if ($('#veh-status').val() === '黑名单') return
+      $('#veh-status').val(deriveVehicleStatus($('#veh-type').val(), $('#veh-valid').val()))
+    }
+    function openVehicleModal(v) {
+      renderOwnerOptions()
+      $('#veh-id').val(v ? v.id : '')
+      $('#vehicle-modal-title').html('<i class="bi bi-car-front me-1 text-primary"></i>' + (v ? '编辑车辆档案' : '新增车辆'))
+      $('#veh-plate').val(v ? v.plateNo : '')
+      var type = v ? v.type : '月租'
+      $('#veh-type').val(type)
+      $('#veh-status').val(v ? v.status : '正常')
+      var oid = v && v.ownerId ? String(v.ownerId) : ''
+      if (oid && !state.owners.some(function (o) { return String(o.id) === oid })) {
+        $('#veh-owner').append('<option value="' + esc(oid) + '">' + esc((v.ownerName || '原业主') + '（原关联）') + '</option>')
+      }
+      $('#veh-owner').val(oid)
+      $('#veh-owner-name').val(v ? (v.ownerName || '') : '')
+      $('#veh-space').val(v ? (v.spaceCode || '') : '')
+      $('#veh-phone').val(v ? (v.phone || '') : '')
+      $('#veh-valid').val(v ? (v.validUntil || '') : '')
+      $('#veh-valid').prop('disabled', type !== '月租')
+      showModal('vehicleModal')
+    }
+    function refreshVehicles() {
+      loadStats(); loadVehicles()
+    }
+
+    $('#btn-add-vehicle').on('click', function () {
+      ensureOwners().then(function () { openVehicleModal(null) })
+    })
+    $(document).on('click', '[data-edit-vehicle]', function () {
+      var v = findById(state.vehicles, $(this).data('edit-vehicle'))
+      if (!v) { toast('车辆数据已变化，请刷新后重试', 'warning'); return }
+      ensureOwners().then(function () { openVehicleModal(v) })
+    })
+    $('#veh-owner').on('change', function () {
+      var o = findById(state.owners, $(this).val())
+      if (!o) return
+      $('#veh-owner-name').val(o.name || '')
+      if (!$('#veh-phone').val().trim()) $('#veh-phone').val(o.phone || '')
+    })
+    $('#veh-type').on('change', function () {
+      syncVehicleTypeFields()
+      autoVehicleStatus()
+    })
+    $('#veh-valid').on('change', autoVehicleStatus)
+    $('#vehicle-save').on('click', function () {
+      var id = Number($('#veh-id').val() || 0)
+      var plate = $('#veh-plate').val().trim()
+      if (!plate) { toast('请填写车牌号', 'warning'); return }
+      var type = $('#veh-type').val()
+      var valid = type === '月租' ? ($('#veh-valid').val() || '') : ''
+      var ownerId = $('#veh-owner').val() ? Number($('#veh-owner').val()) : 0
+      var payload = {
+        id: id || undefined, plateNo: plate, ownerId: ownerId,
+        ownerName: $('#veh-owner-name').val().trim(), type: type,
+        spaceCode: $('#veh-space').val().trim(), phone: $('#veh-phone').val().trim(),
+        validUntil: valid, status: $('#veh-status').val()
+      }
+      withBusy($(this), function () {
+        return api.save(payload).then(function () {
+          toast(id ? '车辆档案已更新' : '车辆档案已新增', 'success')
+          hideModal('vehicleModal')
+          if (!id) { $('#ve-keyword').val(''); $('#ve-status').val(''); $('#ve-type').val('') }
+          refreshVehicles()
+        })
+      }, '保存中…')
+    })
+    $(document).on('click', '[data-del-vehicle]', function () {
+      var id = Number($(this).data('del-vehicle'))
+      var v = findById(state.vehicles, id)
+      if (!confirm('确认删除车辆「' + (v ? v.plateNo : '') + '」的档案？历史出入记录仍会保留。')) return
+      withBusy($(this), function () {
+        return api.remove({ id: id }).then(function () {
+          toast('车辆档案已删除', 'success')
+          refreshVehicles()
+        })
+      })
+    })
+    $('#ve-status, #ve-type').on('change', loadVehicles)
+    $('#ve-keyword').on('input', window.HL.debounce(loadVehicles, 300)).on('keydown', function (e) {
+      if (e.key === 'Enter' || e.which === 13) { e.preventDefault(); loadVehicles() }
+    })
+    $('#ve-reset').on('click', function () {
+      $('#ve-keyword').val(''); $('#ve-status').val(''); $('#ve-type').val('')
+      loadVehicles()
+    })
+
+    // ==================== 出入记录 ====================
+    function loadAccess() {
+      var seq = ++state.seq.access
+      var params = { date: $('#ac-date').val() || '', direction: $('#ac-direction').val() || '', keyword: $('#ac-keyword').val().trim(), limit: 50 }
+      $('#access-list').html(loadingHtml('加载出入记录…'))
+      return api.access.list(params).then(function (list) {
+        if (seq !== state.seq.access) return
+        state.access = list || []
+        renderAccess(params)
+      }).catch(function (err) {
+        if (seq !== state.seq.access) return
+        failLoad(err, $('#access-list'), 'access')
+      })
+    }
+
+    function accessDirBadge(direction) {
+      if (direction === 'IN') return '<span class="badge bg-success"><i class="bi bi-box-arrow-in-right me-1"></i>入场</span>'
+      if (direction === 'OUT') return '<span class="badge bg-warning text-dark"><i class="bi bi-box-arrow-right me-1"></i>出场</span>'
+      return '<span class="badge bg-secondary">' + esc(direction || '-') + '</span>'
+    }
+    function wayBadge(way) {
+      var map = { 月租自动: 'bg-primary', 临停: 'bg-warning text-dark', 访客登记: 'bg-info text-dark', 人工放行: 'bg-secondary' }
+      return '<span class="badge ' + (map[way] || 'bg-secondary') + '">' + esc(way || '-') + '</span>'
+    }
+    function renderAccess(params) {
+      if (!state.access.length) {
+        $('#access-list').html(C.empty('暂无出入记录', (params.date || params.direction || params.keyword) ? '当前筛选条件下没有记录，请调整筛选' : '门岗放行或手动登记出入后会在此展示'))
+        return
+      }
+      var html = '<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr>' +
+        '<th>车牌号</th><th>出入时间</th><th>方向</th><th>通道</th><th>放行方式</th><th>费用</th><th>操作人</th><th>备注</th></tr></thead><tbody>'
+      state.access.forEach(function (a) {
+        var fee = Number(a.fee || 0)
+        html += '<tr>' +
+          '<td class="fw-bold veh-plate">' + esc(a.plateNo) + '</td>' +
+          '<td class="small text-secondary">' + esc(fmt.datetime(a.accessTime)) + '</td>' +
+          '<td>' + accessDirBadge(a.direction) + '</td>' +
+          '<td>' + (a.gate ? '<span class="badge bg-light text-dark border"><i class="bi bi-door-open me-1"></i>' + esc(a.gate) + '</span>' : '-') + '</td>' +
+          '<td>' + wayBadge(a.way) + '</td>' +
+          '<td class="' + (fee > 0 ? 'fw-bold text-danger' : 'text-secondary') + '">¥' + fee.toFixed(2) + '</td>' +
+          '<td>' + esc(a.operator || '-') + '</td>' +
+          '<td class="small text-secondary">' + (a.remark ? '<span class="veh-ellipsis d-inline-block align-bottom" title="' + esc(a.remark) + '">' + esc(a.remark) + '</span>' : '-') + '</td>' +
+          '</tr>'
+      })
+      html += '</tbody></table></div>'
+      $('#access-list').html(html)
+    }
+
+    function resetAccessForm() {
+      $('#ac-plate').val(''); $('#ac-direction-new').val('IN'); $('#ac-gate').val('南门')
+      $('#ac-way').val('人工放行'); $('#ac-fee').val('0'); $('#ac-remark').val('')
+    }
+    $('#btn-add-access').on('click', function () {
+      resetAccessForm()
+      showModal('accessModal')
+      setTimeout(function () { $('#ac-plate').trigger('focus') }, 250)
+    })
+    $('#access-save').on('click', function () {
+      var plate = $('#ac-plate').val().trim()
+      if (!plate) { toast('请填写车牌号', 'warning'); return }
+      var feeVal = Number($('#ac-fee').val() || 0)
+      if (isNaN(feeVal) || feeVal < 0) { toast('费用应为不小于 0 的数字', 'warning'); return }
+      var payload = {
+        plateNo: plate, direction: $('#ac-direction-new').val(), gate: $('#ac-gate').val(),
+        way: $('#ac-way').val(), fee: feeVal, remark: $('#ac-remark').val().trim()
+      }
+      withBusy($(this), function () {
+        return api.access.add(payload).then(function () {
+          toast('出入记录已登记', 'success')
+          hideModal('accessModal')
+          resetAccessForm()
+          $('#ac-date').val(''); $('#ac-direction').val(''); $('#ac-keyword').val('')
+          loadStats(); loadAccess()
+        })
+      }, '登记中…')
+    })
+    $('#ac-date, #ac-direction').on('change', loadAccess)
+    $('#ac-keyword').on('input', window.HL.debounce(loadAccess, 300)).on('keydown', function (e) {
+      if (e.key === 'Enter' || e.which === 13) { e.preventDefault(); loadAccess() }
+    })
+    $('#ac-reset').on('click', function () {
+      $('#ac-date').val(''); $('#ac-direction').val(''); $('#ac-keyword').val('')
+      loadAccess()
+    })
+
+    // ==================== Tabs / 重试 ====================
+    $('#veh-tabs button[data-tab]').on('click', function () {
+      $('#veh-tabs .nav-link').removeClass('active')
+      $(this).addClass('active')
+      $('#tab-space, #tab-vehicles, #tab-access').hide()
+      $('#tab-' + $(this).data('tab')).show()
+    })
+
+    var retryMap = {
+      stats: loadStats,
+      spaces: function () { refreshSpaces() },
+      vehicles: loadVehicles,
+      access: loadAccess
+    }
+    $(document).on('click', '[data-retry]', function () {
+      var key = String($(this).data('retry') || '')
+      if (key === 'all') { loadAll(); return }
+      if (retryMap[key]) retryMap[key]()
+    })
+
+    function loadAll() {
+      loadStats()
+      loadSpaceAreas().then(function () { loadSpaces() })
+      loadOwners()
+      loadVehicles()
+      loadAccess()
+    }
+
+    loadAll()
+  })
+  </script>
+</body>
+</html>
