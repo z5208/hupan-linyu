@@ -39,6 +39,10 @@ const BUNDLE_FILES = [
   'assets/js/api/greening.js',
   'assets/js/api/owner-archive.js',
   'assets/js/api/staff.js',
+  'assets/js/api/community.js',
+  'assets/js/api/billing.js',
+  'assets/js/api/renovation.js',
+  'assets/js/api/vote.js',
   'assets/js/site-map.js',
   'assets/js/components/tags.js'
 ]

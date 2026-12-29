@@ -96,6 +96,17 @@
     visitorStatus: { 在访: 'bg-primary', 已离开: 'bg-secondary', 已婉拒: 'bg-danger' },
     vehicleType: { 月租: 'bg-primary', 临停: 'bg-info text-dark', 访客: 'bg-warning text-dark' },
     vehicleStatus: { 正常: 'bg-success', 即将到期: 'bg-warning text-dark', 已过期: 'bg-danger', 黑名单: 'bg-dark' },
+    /* v9 小区综合治理字典 */
+    feeTypes: ['物业费', '水费', '电费', '车位管理费', '装修垃圾清运费'],
+    feeStatus: { 0: { label: '待缴', badge: 'bg-warning text-dark' }, 1: { label: '已缴', badge: 'bg-success' } },
+    payMethods: ['微信', '支付宝', '物业前台', '银行卡'],
+    renovationStatus: {
+      0: { label: '待审核', badge: 'bg-warning text-dark' },
+      1: { label: '施工中', badge: 'bg-primary' },
+      2: { label: '已完工', badge: 'bg-success' },
+      3: { label: '已驳回', badge: 'bg-danger' }
+    },
+    voteStatus: { 0: { label: '未开始', badge: 'bg-secondary' }, 1: { label: '进行中', badge: 'bg-primary' }, 2: { label: '已结束', badge: 'bg-success' } },
     hotline: '0792-8888666',
     emergencyHotline: '0792-8110119'
   }

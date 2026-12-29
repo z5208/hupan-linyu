@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>业主投票 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=2cb10d-my8nb06e">
+  <style>
+    .min-w-0 { min-width: 0; }
+
+    /* 顶部说明 Hero */
+    .vote-hero {
+      background: linear-gradient(135deg, #0f766e 0%, #16a34a 100%);
+      color: #fff; border: 0; padding: 20px 22px;
+      box-shadow: 0 10px 26px rgba(15, 118, 110, .22);
+      position: relative; overflow: hidden;
+    }
+    .vote-hero::after {
+      content: ''; position: absolute; right: -36px; top: -64px;
+      width: 190px; height: 190px; border-radius: 50%;
+      background: rgba(255, 255, 255, .10); pointer-events: none;
+    }
+    .vote-hero-icon {
+      flex: none; width: 50px; height: 50px; border-radius: 15px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 23px; background: rgba(255, 255, 255, .18);
+      border: 1px solid rgba(255, 255, 255, .32);
+    }
+    .vote-hero-sub { color: rgba(255, 255, 255, .88); font-size: 13px; line-height: 1.75; }
+    .vote-hero-chip {
+      display: inline-flex; align-items: center; white-space: nowrap;
+      background: rgba(255, 255, 255, .16); color: #fff;
+      border: 1px solid rgba(255, 255, 255, .32);
+      border-radius: 999px; padding: 4px 11px; font-size: 12px;
+    }
+    .vote-summary-pill {
+      background: #e8f7ef; color: #166534; border: 1px solid #cdebd9;
+      font-weight: 600; font-size: 12px; padding: .42em .72em;
+    }
+
+    /* 议题卡片 */
+    .vote-card { padding: 20px 22px; transition: box-shadow .2s ease; }
+    .vote-card:hover { box-shadow: 0 12px 30px rgba(15, 23, 42, .09); }
+    .vote-card-title { font-size: 18px; font-weight: 700; color: #0f172a; line-height: 1.5; }
+    .vote-state-badge { font-weight: 600; letter-spacing: .2px; padding: .42em .72em; white-space: nowrap; }
+    .vote-voted-badge {
+      background: #dcfce7; color: #166534; border: 1px solid #bbf7d0;
+      font-weight: 600; padding: .42em .72em; white-space: nowrap;
+    }
+    .vote-date { white-space: nowrap; }
+    .vote-desc { color: #64748b; font-size: 13.5px; line-height: 1.75; margin: 3px 0 0; white-space: pre-wrap; word-break: break-word; }
+    .vote-meta-row { row-gap: 6px !important; }
+
+    /* 尚未开始 / 未投票选择区 */
+    .vote-wait {
+      background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px;
+      padding: 18px 16px; text-align: center; color: #64748b; font-size: 13px;
+    }
+    .vote-wait b { color: #334155; margin-right: 6px; }
+    .vote-choices { display: flex; flex-direction: column; gap: 10px; }
+    .vote-choice {
+      position: relative; display: flex; align-items: center; gap: 12px;
+      border: 1px solid #e2e8f0; border-radius: 12px; padding: 13px 14px;
+      cursor: pointer; margin: 0; background: #fff; width: 100%;
+      transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+    }
+    .vote-choice:hover { border-color: #86efac; background: #f8fffb; }
+    .vote-choice.is-selected,
+    .vote-choice:has(.vote-radio:checked) {
+      border-color: #16a34a; background: #f0fdf4; box-shadow: 0 0 0 3px rgba(22, 163, 74, .10);
+    }
+    .vote-radio { width: 1.15em; height: 1.15em; margin: 0; flex: none; accent-color: #16a34a; cursor: pointer; }
+    .vote-choice-text { flex: 1; min-width: 0; font-size: 14px; color: #1e293b; font-weight: 600; word-break: break-word; }
+    .vote-choice-mark {
+      flex: none; width: 24px; height: 24px; border-radius: 50%;
+      border: 1px solid #cbd5e1; color: transparent; font-size: 12px;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: all .15s ease;
+    }
+    .vote-choice.is-selected .vote-choice-mark,
+    .vote-choice:has(.vote-radio:checked) .vote-choice-mark {
+      background: #16a34a; border-color: #16a34a; color: #fff;
+    }
+
+    /* 结果条 */
+    .vote-result-title { font-size: 12.5px; color: #64748b; }
+    .vote-result-row { padding: 8px 10px; border-radius: 10px; transition: background .15s ease; }
+    .vote-result-row + .vote-result-row { margin-top: 4px; }
+    .vote-result-row.is-mine { background: #f0fdf4; box-shadow: inset 0 0 0 1px #bbf7d0; }
+    .vote-option-label { font-size: 13.5px; color: #334155; font-weight: 600; word-break: break-word; }
+    .vote-mine-tag {
+      display: inline-block; font-size: 10.5px; font-weight: 700;
+      color: #166534; background: #dcfce7; border-radius: 999px;
+      padding: 1px 7px; margin-left: 5px; vertical-align: 1px; white-space: nowrap;
+    }
+    .vote-sep { opacity: .5; }
+    .vote-progress { height: 9px; background: #eef2f7; border-radius: 999px; overflow: hidden; }
+    .vote-progress .progress-bar { background: linear-gradient(90deg, #0d9488, #2dd4bf); border-radius: 999px; transition: width .45s ease; }
+    .vote-progress .progress-bar.vote-bar-mine { background: linear-gradient(90deg, #15803d, #4ade80); }
+    .vote-loading { padding: 46px 0; text-align: center; color: #64748b; }
+
+    @media (max-width: 575.98px) {
+      .vote-card { padding: 15px 14px; }
+      .vote-card-title { font-size: 16px; }
+      .vote-hero { padding: 16px 14px; }
+      .vote-date { white-space: normal; }
+    }
+  </style>
+</head>
+<body data-roles="owner" data-title="业主投票">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 顶部说明 -->
+        <div class="hl-card vote-hero mb-3">
+          <div class="d-flex flex-wrap align-items-center gap-3">
+            <span class="vote-hero-icon"><i class="bi bi-chat-square-quote"></i></span>
+            <div class="flex-grow-1 min-w-0">
+              <div class="fw-bold fs-5 mb-1">民主议事 · 共建美好家园</div>
+              <div class="vote-hero-sub">每个议题每位业主一票，提交后不可修改。请仔细阅读议题说明后，投出您宝贵的一票。</div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              <span class="vote-hero-chip"><i class="bi bi-shield-check me-1"></i>一人一票</span>
+              <span class="vote-hero-chip"><i class="bi bi-lock me-1"></i>提交不可改</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <h5 class="fw-bold mb-0"><i class="bi bi-check2-square me-1 text-success"></i>社区议题</h5>
+            <span class="badge rounded-pill vote-summary-pill d-none" id="owner-summary"></span>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-success" id="btn-refresh"><i class="bi bi-arrow-repeat me-1"></i>刷新</button>
+        </div>
+
+        <!-- 议题卡片列表（#owner-list 为兼容外层，实际内容容器为 #vote-list） -->
+        <div id="owner-list">
+          <div id="vote-list">
+            <div class="hl-card vote-loading"><span class="spinner-border spinner-border-sm me-2"></span>正在加载议题…</div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=2cb10d-my8nb06e"></script>
+  <script src="../assets/js/guard.js?v=2cb10d-my8nb06e"></script>
+  <script src="../assets/js/layout-admin.js?v=2cb10d-my8nb06e"></script>
+  <script>
+  $(function () {
+    var HL = window.HL
+    var C = HL.C
+    var esc = HL.escapeHtml
+
+    // 状态展示映射（state 由后端按 status + 起止日期计算）
+    var STATE = {
+      ongoing: { label: '进行中', badge: 'bg-primary', icon: 'bi-broadcast' },
+      upcoming: { label: '未开始', badge: 'bg-secondary', icon: 'bi-hourglass-split' },
+      ended: { label: '已结束', badge: 'bg-success', icon: 'bi-check2-circle' }
+    }
+    var app = { votes: [], loaded: false }
+
+    function stateMeta(v) {
+      return STATE[v.state] || { label: v.stateLabel || '未知', badge: 'bg-secondary', icon: 'bi-question-circle' }
+    }
+    function intOf(v) { var n = Number(v); return isFinite(n) ? n : 0 }
+    function pctValue(v) { var n = Number(v); return isFinite(n) ? Math.max(0, Math.min(100, Math.round(n * 10) / 10)) : 0 }
+    function pctText(v) { return pctValue(v).toFixed(1).replace(/\.0$/, '') + '%' }
+    function dayOnly(v) { return v ? String(v).slice(0, 10) : '—' }
+
+    // ==================== 卡片渲染 ====================
+    function choiceHtml(v) {
+      var opts = v.options || []
+      if (!opts.length) {
+        return '<div class="vote-wait">该议题暂未设置投票选项，请稍后再来。</div>'
+      }
+      var rows = opts.map(function (o) {
+        var optId = intOf(o.id)
+        var inputId = 'vote-opt-' + intOf(v.id) + '-' + optId
+        return '<label class="vote-choice" for="' + inputId + '">' +
+          '<input class="form-check-input vote-radio" type="radio" name="vote-option-' + intOf(v.id) + '" id="' + inputId + '" value="' + optId + '" data-option-id="' + optId + '">' +
+          '<span class="vote-choice-text">' + esc(o.label) + '</span>' +
+          '<span class="vote-choice-mark"><i class="bi bi-check-lg"></i></span>' +
+        '</label>'
+      }).join('')
+      var cannotVote = v.canVote === false
+      return '<div class="vote-choices" data-vote-choices="' + intOf(v.id) + '">' + rows + '</div>' +
+        '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">' +
+          '<span class="small text-secondary"><i class="bi bi-info-circle me-1"></i>请选择一个选项，提交后不可修改</span>' +
+          '<button type="button" class="btn btn-success vote-submit-btn" data-cast-vote="' + intOf(v.id) + '"' + (cannotVote ? ' disabled' : '') + '>' +
+            '<i class="bi bi-send me-1"></i>提交投票' +
+          '</button>' +
+        '</div>' +
+        (cannotVote ? '<div class="small text-danger mt-2"><i class="bi bi-exclamation-circle me-1"></i>当前账号未关联有效的业主档案，暂无法投票，请联系物业服务中心。</div>' : '')
+    }
+
+    function resultHtml(v) {
+      var opts = v.options || []
+      var myId = v.myOptionId == null ? null : intOf(v.myOptionId)
+      var rows = opts.length ? opts.map(function (o) {
+        var votes = intOf(o.votes)
+        var p = pctValue(o.percent)
+        var mine = myId !== null && intOf(o.id) === myId
+        return '<div class="vote-result-row' + (mine ? ' is-mine' : '') + '">' +
+          '<div class="d-flex justify-content-between align-items-center gap-2 mb-1">' +
+            '<span class="vote-option-label">' + esc(o.label) +
+              (mine ? '<span class="vote-mine-tag"><i class="bi bi-check2 me-1"></i>我的选择</span>' : '') +
+            '</span>' +
+            '<span class="small text-secondary text-nowrap"><b class="text-dark">' + votes + '</b> 票 <span class="vote-sep">·</span> ' + pctText(p) + '</span>' +
+          '</div>' +
+          '<div class="progress vote-progress" role="progressbar" aria-label="' + esc(o.label) + '" aria-valuenow="' + p + '" aria-valuemin="0" aria-valuemax="100">' +
+            '<div class="progress-bar' + (mine ? ' vote-bar-mine' : '') + '" style="width:' + p + '%"></div>' +
+          '</div>' +
+        '</div>'
+      }).join('') : '<div class="small text-secondary">暂无选项数据</div>'
+
+      var title = v.voted
+        ? '<i class="bi bi-check2-circle me-1 text-success"></i>您已参与投票，以下为当前结果（共 ' + intOf(v.totalBallots) + ' 票）'
+        : '<i class="bi bi-bar-chart-line me-1"></i>投票结果（共 ' + intOf(v.totalBallots) + ' 票）'
+      return '<div class="vote-result-title mb-2">' + title + '</div>' +
+        '<div class="vote-result-list">' + rows + '</div>'
+    }
+
+    function ownerCard(v) {
+      var st = stateMeta(v)
+      var voted = v.voted === true
+      var body
+      if (v.state === 'upcoming' && !voted) {
+        body = '<div class="vote-wait"><i class="bi bi-hourglass-split me-2"></i><b>尚未开始</b>投票将于 ' +
+          esc(dayOnly(v.startDate)) + ' 开始，敬请关注</div>'
+      } else if (v.state === 'ongoing' && !voted) {
+        body = choiceHtml(v)
+      } else {
+        body = resultHtml(v)
+      }
+      return '<div class="hl-card vote-card" data-vote-id="' + intOf(v.id) + '">' +
+        '<div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">' +
+          '<div class="d-flex flex-wrap align-items-center gap-2">' +
+            '<span class="badge rounded-pill ' + st.badge + ' vote-state-badge"><i class="bi ' + st.icon + ' me-1"></i>' + esc(st.label) + '</span>' +
+            (voted ? '<span class="badge rounded-pill vote-voted-badge"><i class="bi bi-check2-circle me-1"></i>我已投票</span>' : '') +
+          '</div>' +
+          '<div class="small text-secondary vote-date"><i class="bi bi-calendar-event me-1"></i>' +
+            esc(dayOnly(v.startDate)) + ' 至 ' + esc(dayOnly(v.endDate)) + '</div>' +
+        '</div>' +
+        '<h6 class="vote-card-title mb-1">' + esc(v.title || '未命名议题') + '</h6>' +
+        (v.description ? '<div class="vote-desc">' + esc(v.description) + '</div>' : '') +
+        '<div class="vote-meta-row d-flex flex-wrap align-items-center gap-3 small text-secondary mt-2 mb-3">' +
+          '<span><i class="bi bi-people me-1"></i>已有 <b class="text-dark">' + intOf(v.totalBallots) + '</b> 位业主参与</span>' +
+          (v.createdBy ? '<span><i class="bi bi-person me-1"></i>' + esc(v.createdBy) + '</span>' : '') +
+        '</div>' +
+        body +
+      '</div>'
+    }
+
+    function renderSummary(list) {
+      var ongoing = list.filter(function (v) { return v.state === 'ongoing' }).length
+      var $pill = $('#owner-summary')
+      if (list.length) {
+        $pill.removeClass('d-none').text('共 ' + list.length + ' 个议题 · 进行中 ' + ongoing + ' 个')
+      } else {
+        $pill.addClass('d-none').text('')
+      }
+    }
+
+    function renderList() {
+      var list = app.votes || []
+      renderSummary(list)
+      if (!list.length) {
+        $('#vote-list').html('<div class="hl-card">' + C.empty('暂无可参与的议题', '物业发布新议题后将在这里展示，请稍后关注') + '</div>')
+        return
+      }
+      $('#vote-list').html(list.map(ownerCard).join(''))
+    }
+
+    // ==================== 加载 / 刷新 ====================
+    function loadList() {
+      $('#vote-list').html('<div class="hl-card vote-loading"><span class="spinner-border spinner-border-sm me-2"></span>正在加载议题…</div>')
+      return HL.api.vote.list().then(function (list) {
+        app.votes = Array.isArray(list) ? list : []
+        app.loaded = true
+        renderList()
+      }).catch(function (err) {
+        app.loaded = false
+        renderSummary([])
+        $('#vote-list').html(
+          '<div class="hl-card"><div class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0">' +
+          '<span><i class="bi bi-exclamation-triangle me-2"></i>议题加载失败：' + esc(err && err.message ? err.message : '请稍后重试') + '</span>' +
+          '<button type="button" class="btn btn-sm btn-outline-danger" data-retry-votes><i class="bi bi-arrow-repeat me-1"></i>重新加载</button>' +
+          '</div></div>'
+        )
+      })
+    }
+
+    function lockBtn($btn, text) {
+      if ($btn.data('busy')) return false
+      $btn.data('busy', true).data('orig-html', $btn.html()).prop('disabled', true)
+      $btn.html('<span class="spinner-border spinner-border-sm me-1"></span>' + esc(text))
+      return true
+    }
+    function unlockBtn($btn) {
+      if ($btn.data('busy')) {
+        $btn.data('busy', false).prop('disabled', false).html($btn.data('orig-html'))
+      }
+    }
+
+    // ==================== 事件绑定 ====================
+    // 选中样式（原生 radio + label 已可点击，这里补卡片高亮）
+    $(document).on('change', '.vote-radio', function () {
+      var $choices = $(this).closest('.vote-choices')
+      $choices.find('.vote-choice').removeClass('is-selected')
+      $(this).closest('.vote-choice').addClass('is-selected')
+    })
+
+    // 提交投票（按钮防重复）
+    $(document).on('click', '[data-cast-vote]', function () {
+      var $btn = $(this)
+      var voteId = Number($btn.attr('data-cast-vote'))
+      if (!voteId || $btn.data('busy') || $btn.prop('disabled')) return
+      var $choices = $btn.closest('.vote-card').find('.vote-choices')
+      var $checked = $choices.find('.vote-radio:checked')
+      if (!$checked.length) {
+        HL.toast('请先选择一个选项', 'warning')
+        return
+      }
+      var optionId = Number($checked.val())
+      if (!optionId) { HL.toast('请先选择一个选项', 'warning'); return }
+      if (!lockBtn($btn, '提交中…')) return
+
+      HL.api.vote.cast({ voteId: voteId, optionId: optionId }).then(function () {
+        HL.toast('投票成功，感谢您的参与', 'success')
+        return loadList()
+      }).catch(function (err) {
+        var msg = err && err.message ? err.message : '提交投票失败'
+        HL.toast(msg, 'danger')
+        // 409：已经投过票（例如其他窗口投过），刷新后直接展示结果
+        if (err && Number(err.code) === 409) return loadList()
+      }).finally(function () { unlockBtn($btn) })
+    })
+
+    $(document).on('click', '[data-retry-votes]', function () { loadList() })
+
+    $('#btn-refresh').on('click', function () {
+      var $btn = $(this)
+      if (!lockBtn($btn, '刷新中…')) return
+      loadList().finally(function () { unlockBtn($btn) })
+    })
+
+    loadList()
+  })
+  </script>
+</body>
+</html>

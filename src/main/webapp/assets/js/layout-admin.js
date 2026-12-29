@@ -36,11 +36,18 @@
     { dir: 'admin', file: 'staff.html', title: '人员档案', icon: 'bi-person-badge', roles: ['logistics', 'sysadmin', 'dispatcher'] },
     { dir: 'admin', file: 'users.html', title: '系统管理', icon: 'bi-gear', roles: ['sysadmin'] },
     { dir: 'worker', file: 'my-schedule.html', title: '我的排班', icon: 'bi-calendar-check', roles: ['worker'] },
-    { dir: 'worker', file: 'inspection.html', title: '我的巡检', icon: 'bi-clipboard2-pulse', roles: ['worker', 'equipment'] }
+    { dir: 'worker', file: 'inspection.html', title: '我的巡检', icon: 'bi-clipboard2-pulse', roles: ['worker', 'equipment'] },
+    { dir: 'admin', file: 'community.html', title: '小区总览', icon: 'bi-buildings', roles: ['logistics', 'sysadmin'] },
+    { dir: 'admin', file: 'billing.html', title: '物业收费', icon: 'bi-cash-coin', roles: ['logistics', 'sysadmin'] },
+    { dir: 'admin', file: 'renovation.html', title: '装修备案', icon: 'bi-brush', roles: ['logistics', 'sysadmin'] },
+    { dir: 'admin', file: 'votes.html', title: '业主议事', icon: 'bi-ui-checks', roles: ['logistics', 'sysadmin'] },
+    { dir: 'owner', file: 'billing.html', title: '我的账单', icon: 'bi-receipt', roles: ['owner'] },
+    { dir: 'owner', file: 'renovation.html', title: '我的装修', icon: 'bi-house-gear', roles: ['owner'] },
+    { dir: 'owner', file: 'votes.html', title: '业主投票', icon: 'bi-check2-square', roles: ['owner'] }
   ]
 
   const GROUPS = [
-    { title: '运营总览', items: ['admin/dashboard.html'] },
+    { title: '运营总览', items: ['admin/community.html', 'admin/dashboard.html'] },
     { title: '工单流转', items: ['admin/orders.html', 'dispatcher/workbench.html', 'worker/tasks.html'] },
     { title: '物资管理', items: ['admin/warehouse.html', 'admin/inventory.html'] },
     { title: '归档与反馈', items: ['admin/archive.html', 'admin/evaluations.html'] },
@@ -49,7 +56,9 @@
     { title: '安全保卫', items: ['admin/security.html', 'security/workbench.html', 'admin/vehicles.html'] },
     { title: '环境绿化', items: ['admin/greening.html', 'gardener/tasks.html'] },
     { title: '业主服务', items: ['admin/owners.html', 'owner/my-repairs.html', 'owner/profile.html'] },
+    { title: '社区治理', items: ['admin/billing.html', 'admin/renovation.html', 'admin/votes.html'] },
     { title: '人员与系统', items: ['admin/staff.html', 'admin/users.html'] },
+    { title: '我的社区', items: ['owner/billing.html', 'owner/renovation.html', 'owner/votes.html'] },
     { title: '个人中心', items: ['worker/my-schedule.html', 'worker/inspection.html'] }
   ]
 

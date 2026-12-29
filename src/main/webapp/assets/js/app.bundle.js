@@ -99,6 +99,17 @@
     visitorStatus: { 在访: 'bg-primary', 已离开: 'bg-secondary', 已婉拒: 'bg-danger' },
     vehicleType: { 月租: 'bg-primary', 临停: 'bg-info text-dark', 访客: 'bg-warning text-dark' },
     vehicleStatus: { 正常: 'bg-success', 即将到期: 'bg-warning text-dark', 已过期: 'bg-danger', 黑名单: 'bg-dark' },
+    /* v9 小区综合治理字典 */
+    feeTypes: ['物业费', '水费', '电费', '车位管理费', '装修垃圾清运费'],
+    feeStatus: { 0: { label: '待缴', badge: 'bg-warning text-dark' }, 1: { label: '已缴', badge: 'bg-success' } },
+    payMethods: ['微信', '支付宝', '物业前台', '银行卡'],
+    renovationStatus: {
+      0: { label: '待审核', badge: 'bg-warning text-dark' },
+      1: { label: '施工中', badge: 'bg-primary' },
+      2: { label: '已完工', badge: 'bg-success' },
+      3: { label: '已驳回', badge: 'bg-danger' }
+    },
+    voteStatus: { 0: { label: '未开始', badge: 'bg-secondary' }, 1: { label: '进行中', badge: 'bg-primary' }, 2: { label: '已结束', badge: 'bg-success' } },
     hotline: '0792-8888666',
     emergencyHotline: '0792-8110119'
   }
@@ -2569,6 +2580,234 @@
   window.HL = window.HL || {}
   window.HL.api = window.HL.api || {}
   Object.assign(window.HL.api, { staff: STAFF })
+})(window)
+
+;
+/* ---------- assets/js/api/community.js ---------- */
+/*!
+ * 小区总览 / 楼栋档案 API（v9）：window.HL.api.community
+ * 真实后端接口：/api/community/*；Mock 处理器按约定占位（USE_MOCK=false）。
+ */
+(function (window) {
+  'use strict'
+  var apiGet = window.HL.apiGet
+  var noop = function () { return null }
+
+  var communityGet = apiGet('/api/community/overview', noop)
+  var buildingsGet = apiGet('/api/community/buildings', noop)
+  var zoneStatsGet = apiGet('/api/community/zoneStats', noop)
+  var buildingGet = apiGet('/api/community/building', noop)
+
+  var COMMUNITY = {
+    /**
+     * 小区总览聚合：楼栋/户数/面积/业主/成员/租户/车辆/人员 + 工单/评价/设备/巡检/消防/收费/装修/投票。
+     * 比率字段为 0-100 整数；满意度保留 1 位小数；金额保留 2 位小数。
+     */
+    overview: communityGet,
+
+    /**
+     * 楼栋列表（按 code 数字序）：building 表字段 +
+     * ownerCount / orderCount / ordersPending / equipmentCount / fireCount / elevatorCount。
+     */
+    buildings: buildingsGet,
+
+    /**
+     * 楼栋详情，参数可为编号或数字主键：
+     *   community.building({ id: 'B1' }) 或 community.building('B1') 或 community.building(1)
+     * 返回 { building, owners, orders(最近 10 条), equipment, fireCount, elevatorCount, inspectionPlanCount }。
+     */
+    building: function (idOrParams) {
+      var params = idOrParams
+      if (params === undefined || params === null) params = {}
+      if (typeof params !== 'object') params = { id: params }
+      return buildingGet(params)
+    },
+
+    /** 分区聚合（可选）：[{ zone, buildingCount, unitTotal, householdTotal, areaTotal, ownerCount, ... }] */
+    zoneStats: zoneStatsGet
+  }
+
+  window.HL = window.HL || {}
+  window.HL.api = window.HL.api || {}
+  window.HL.api.community = COMMUNITY
+})(window)
+
+;
+/* ---------- assets/js/api/billing.js ---------- */
+/*!
+ * 物业收费 API（v9）：window.HL.api.billing
+ * 真实后端接口：/api/billing/*；Mock 处理器按约定占位（USE_MOCK=false）。
+ * 权限：overview/owners/save/generate/remind 仅 logistics/sysadmin；
+ *       list/standards/pay 可由 owner 调用（list 自动仅本人账单，pay 仅可缴本人账单）。
+ */
+(function (window) {
+  'use strict'
+  var apiGet = window.HL.apiGet
+  var apiFn = window.HL.apiFn
+  var noop = function () { return null }
+
+  var BILLING = {
+    /** 收费总览（admin）：应收/已收/欠费/逾期/收缴率/本期/账期/按费用类型汇总 */
+    overview: apiGet('/api/billing/overview', noop),
+
+    /** 账单分页列表（admin 全量；owner 仅本人）：status=0|1|overdue、feeType、period、building、keyword、page、pageSize */
+    list: apiGet('/api/billing/list', noop),
+
+    /** 启用的收费标准（owner / admin 均可读） */
+    standards: apiGet('/api/billing/standards', noop),
+
+    /** 业主下拉（admin）：[{id,name,building,room,area,phone}] */
+    owners: apiGet('/api/billing/owners', noop),
+
+    /** 新增单项账单（admin）：{ownerId,feeType,period,amount,dueDate,remark?} */
+    save: apiFn('/api/billing/save', 'POST', noop),
+
+    /** 批量生成物业费（admin）：{period,feeType?} → {created,skipped,period,feeType} */
+    generate: apiFn('/api/billing/generate', 'POST', noop),
+
+    /** 缴费/收款：{id,method?} → {message,bill} */
+    pay: apiFn('/api/billing/pay', 'POST', noop),
+
+    /** 批量催缴（admin）：{ids?:number[]} → {count,amount} */
+    remind: apiFn('/api/billing/remind', 'POST', noop)
+  }
+
+  window.HL = window.HL || {}
+  window.HL.api = window.HL.api || {}
+  window.HL.api.billing = BILLING
+})(window)
+
+;
+/* ---------- assets/js/api/renovation.js ---------- */
+/*!
+ * 装修备案 API（v9 小区综合治理）：window.HL.api.renovation
+ *
+ * - list({status?, building?, keyword?})                  GET   /api/renovation/list
+ *     admin 返回全部（按当前小区范围）；owner 仅返回本人。数组，每项含 renovation 全字段
+ *     + overdue（status=1 且 endDate 早于今天）+ statusLabel 可读状态，createdAt 倒序。
+ * - overview()                                             GET   /api/renovation/overview（仅 admin）
+ *     返回 {total, pending, doing, done, rejected, overdue}
+ * - save({ownerId?, company, content, startDate, endDate, deposit?, phone?})
+ *                                                          POST  /api/renovation/save
+ *     owner 忽略 ownerId 取本人档案；admin 必传 ownerId。返回新备案记录。
+ * - review({id, action: 'approve' | 'reject', note?})     POST  /api/renovation/review（仅 admin）
+ *     仅待审核可操作；驳回时 note 必填。返回更新后的记录。
+ * - finish({id, note?}) / finish(id, note?)                POST  /api/renovation/finish（仅 admin）
+ *     施工中 → 已完工；返回更新后的记录。
+ * - remove({id}) / renovation.delete({id})                 POST  /api/renovation/delete（仅 admin）
+ *     返回 {message}
+ * - approve(id, note?) / reject(id, note?)                  review 的便捷封装
+ *
+ * 真实后端（USE_MOCK=false）；失败 reject BizError，由页面 catch 后 toast。
+ */
+(function (window) {
+  'use strict'
+  window.HL = window.HL || {}
+  window.HL.api = window.HL.api || {}
+  const { apiGet, apiFn } = window.HL
+  const obj = (data) => (data !== null && typeof data === 'object') ? data : {}
+  const idObj = (data) => (typeof data === 'number' || typeof data === 'string') ? { id: Number(data) } : obj(data)
+
+  const listFn = apiGet('/api/renovation/list', () => [])
+  const overviewFn = apiGet('/api/renovation/overview', () => ({ total: 0, pending: 0, doing: 0, done: 0, rejected: 0, overdue: 0 }))
+  const reviewFn = apiFn('/api/renovation/review', 'POST', () => ({}))
+  const finishFn = apiFn('/api/renovation/finish', 'POST', () => ({}))
+  const deleteFn = apiFn('/api/renovation/delete', 'POST', () => ({ message: '已删除装修备案' }))
+
+  const RENOVATION = {
+    /** 列表查询：{status?, building?, keyword?}；返回备案数组 */
+    list: function (data) { return listFn(obj(data)) },
+
+    /** 管理端统计：{total, pending, doing, done, rejected, overdue} */
+    overview: function () { return overviewFn({}) },
+
+    /** 提交装修备案（owner / admin）；返回新备案记录 */
+    save: apiFn('/api/renovation/save', 'POST', () => ({})),
+
+    /** 审核（admin）：{id, action:'approve'|'reject', note?}；返回更新后的记录 */
+    review: apiFn('/api/renovation/review', 'POST', () => ({})),
+
+    /** 完工验收（admin）：{id, note?}（也兼容 finish(id, note?)）；返回更新后的记录 */
+    finish: function (data, note) {
+      var payload = Object.assign({}, idObj(data))
+      if (note !== undefined && payload.note === undefined) payload.note = note
+      return finishFn(payload)
+    },
+
+    /** 删除（admin）：{id}（也兼容直接传 id）；返回 {message} */
+    remove: function (data) { return deleteFn(idObj(data)) },
+
+    /** 审核通过的便捷封装：approve(id, note?) */
+    approve: function (id, note) {
+      return reviewFn({ id: Number(id), action: 'approve', note: note || '' })
+    },
+
+    /** 审核驳回的便捷封装：reject(id, note) */
+    reject: function (id, note) {
+      return reviewFn({ id: Number(id), action: 'reject', note: note || '' })
+    }
+  }
+
+  /* 兼容按接口名调用：HL.api.renovation.delete({id}) */
+  RENOVATION.delete = RENOVATION.remove
+
+  window.HL.api.renovation = RENOVATION
+})(window)
+
+;
+/* ---------- assets/js/api/vote.js ---------- */
+/*!
+ * 业主议事投票 API（v9）：window.HL.api.vote
+ * 真实后端接口：/api/vote/*；Mock 处理器按约定占位（USE_MOCK=false）。
+ */
+(function (window) {
+  'use strict'
+  window.HL = window.HL || {}
+  window.HL.api = window.HL.api || {}
+
+  var apiGet = window.HL.apiGet
+  var apiFn = window.HL.apiFn
+  var noop = function () { return null }
+
+  /** GET /api/vote/list：owner/logistics/sysadmin；owner 返回 myOptionId/voted/canVote */
+  var list = apiGet('/api/vote/list', noop)
+
+  /** GET /api/vote/overview：logistics/sysadmin 统计 */
+  var overview = apiGet('/api/vote/overview', noop)
+
+  var castFn = apiFn('/api/vote/cast', 'POST', noop)
+  var saveFn = apiFn('/api/vote/save', 'POST', noop)
+  var closeFn = apiFn('/api/vote/close', 'POST', noop)
+  var deleteFn = apiFn('/api/vote/delete', 'POST', noop)
+
+  /** 结束/删除既支持对象 {id}，也兼容直接传数字 id */
+  function withId(fn, data) {
+    if (data !== null && typeof data === 'object') {
+      return fn(data)
+    }
+    return fn({ id: data })
+  }
+
+  var VOTE = {
+    list: list,
+    overview: overview,
+
+    /** 提交投票：{voteId, optionId} → 更新后的议题（含 message/optionId） */
+    cast: function (data) { return castFn(data || {}) },
+
+    /** 发起议题：{title, description?, startDate, endDate, options:[string,...]} → 新议题 */
+    save: function (data) { return saveFn(data || {}) },
+
+    /** 结束投票：{id} → 更新后的议题（含 message） */
+    close: function (data) { return withId(closeFn, data) },
+
+    /** 删除议题（级联删除选项与投票记录）：{id} → {message,id} */
+    remove: function (data) { return withId(deleteFn, data) }
+  }
+  // `delete` 是保留字，用别名暴露，页面与调用方均可使用 vote.remove 或 vote.delete
+  VOTE['delete'] = VOTE.remove
+
+  window.HL.api.vote = VOTE
 })(window)
 
 ;

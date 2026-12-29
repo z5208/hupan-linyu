@@ -552,6 +552,85 @@ async function main() {
     win.close()
   }
 
+  // ---------- 25. v9 小区总览 / 物业收费 / 装修备案 / 业主议事 ----------
+  {
+    const { win, doc, errors } = await openPage('admin/community.html', 'logistics', sessions.logistics)
+    const cardReady = await waitFor(() => doc.querySelectorAll('#building-grid .cm-bcard').length === 35, 5000)
+    record('小区总览·35 栋楼栋卡片渲染', cardReady)
+    const card = doc.querySelector('#building-grid .cm-bcard')
+    card && card.click()
+    record('小区总览·点击楼栋打开详情弹窗', await waitFor(() => modalShown(doc, 'buildingModal') && doc.getElementById('bm-body').textContent.trim().length > 30, 4000))
+    record('小区总览·操作无 JS 错误', errors.length === 0, errors.join(' ;; '))
+    win.close()
+  }
+  {
+    const { win, doc, errors } = await openPage('admin/billing.html', 'logistics', sessions.logistics)
+    record('物业收费·账单列表渲染', await waitFor(() => doc.querySelectorAll('#bill-list table tbody tr').length > 0, 5000))
+    doc.getElementById('btn-add-bill').click()
+    record('物业收费·新增账单弹窗打开', await waitFor(() => modalShown(doc, 'billModal')))
+    record('物业收费·新增账单业主下拉含 60 户', await waitFor(() => doc.querySelectorAll('#bm-owner option').length >= 60, 4000))
+    record('物业收费·操作无 JS 错误', errors.length === 0, errors.join(' ;; '))
+    win.close()
+  }
+  {
+    const { win, doc, errors } = await openPage('admin/renovation.html', 'logistics', sessions.logistics)
+    record('装修备案·备案列表渲染', await waitFor(() => doc.querySelectorAll('#reno-list table tbody tr').length >= 10, 5000))
+    doc.getElementById('reno-btn-add').click()
+    record('装修备案·新增备案弹窗打开', await waitFor(() => modalShown(doc, 'addModal')))
+    record('装修备案·新增备案业主下拉可见', await waitFor(() => doc.querySelectorAll('#add-owner option').length >= 60, 5000))
+    record('装修备案·操作无 JS 错误', errors.length === 0, errors.join(' ;; '))
+    win.close()
+  }
+  {
+    const { win, doc, errors } = await openPage('admin/renovation.html', 'logistics', sessions.logistics)
+    const approveBtn = await (async () => { await waitFor(() => doc.querySelector('#reno-list [data-op="approve"]'), 5000); return doc.querySelector('#reno-list [data-op="approve"]') })()
+    approveBtn && approveBtn.click()
+    record('装修备案·待审核记录打开审核弹窗', await waitFor(() => modalShown(doc, 'reviewModal')))
+    record('装修备案·审核弹窗操作无 JS 错误', errors.length === 0, errors.join(' ;; '))
+    win.close()
+  }
+  {
+    const { win, doc, errors } = await openPage('admin/votes.html', 'logistics', sessions.logistics)
+    record('业主议事·议题卡片渲染', await waitFor(() => doc.querySelectorAll('#vote-list .vote-card').length === 4, 5000))
+    doc.getElementById('btn-new-vote').click()
+    record('业主议事·发起议题弹窗打开', await waitFor(() => modalShown(doc, 'voteModal')))
+    record('业主议事·默认生成 3 个选项输入', await waitFor(() => doc.querySelectorAll('#vf-options .vote-option-input-row').length >= 3, 2500))
+    record('业主议事·操作无 JS 错误', errors.length === 0, errors.join(' ;; '))
+    win.close()
+  }
+  {
+    const { win, doc, errors } = await openPage('owner/billing.html', 'owner', sessions.owner)
+    record('我的账单·账单列表渲染', await waitFor(() => doc.querySelectorAll('#ob-list table tbody tr').length >= 1, 5000))
+    const payBtn = doc.querySelector('[data-ob-pay]')
+    payBtn && payBtn.click()
+    record('我的账单·点击去缴费打开缴费弹窗', await waitFor(() => modalShown(doc, 'ownerPayModal')))
+    record('我的账单·操作无 JS 错误', errors.length === 0, errors.join(' ;; '))
+    win.close()
+  }
+  {
+    const { win, doc, errors } = await openPage('owner/renovation.html', 'owner', sessions.owner)
+    record('我的装修·统计卡渲染', await waitFor(() => doc.querySelectorAll('#own-stats .stat-card').length >= 5, 4000))
+    const addBtn = doc.getElementById('own-btn-add')
+    addBtn && addBtn.click()
+    record('我的装修·提交装修备案弹窗打开', await waitFor(() => modalShown(doc, 'ownAddModal')))
+    record('我的装修·操作无 JS 错误', errors.length === 0, errors.join(' ;; '))
+    win.close()
+  }
+  {
+    const { win, doc, errors } = await openPage('owner/votes.html', 'owner', sessions.owner)
+    record('业主投票·议题卡片与选项渲染', await waitFor(() => doc.querySelectorAll('#vote-list .vote-card').length === 4 && doc.querySelectorAll('.vote-radio').length >= 2, 5000))
+    const castBtn = Array.from(doc.querySelectorAll('[data-cast-vote]')).find((b) => !b.disabled)
+    const voteCard = castBtn && castBtn.closest('.vote-card')
+    const voteId = voteCard && voteCard.getAttribute('data-vote-id')
+    const radio = voteCard && voteCard.querySelector('.vote-radio')
+    if (radio) { radio.checked = true; radio.dispatchEvent(new win.Event('change', { bubbles: true })) }
+    record('业主投票·选择选项高亮', await waitFor(() => !!radio && radio.closest('.vote-choice').classList.contains('is-selected'), 1500))
+    if (castBtn && radio) castBtn.click()
+    record('业主投票·提交投票后刷新为结果视图', await waitFor(() => !!voteId && !!doc.querySelector('[data-vote-id="' + voteId + '"]') && !doc.querySelector('[data-vote-id="' + voteId + '"] [data-cast-vote]'), 6000))
+    record('业主投票·操作无 JS 错误', errors.length === 0, errors.join(' ;; '))
+    win.close()
+  }
+
   const fail = results.filter((r) => !r.ok)
   const realUnhandled = [...new Set(unhandled)].filter((m) => !IGNORED.some((re) => re.test(m)))
   if (realUnhandled.length) {

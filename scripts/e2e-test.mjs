@@ -594,6 +594,183 @@ async function main() {
   check('业主不可查看全部业主档案(403)', (await owner.req('/api/owner-archive/list')).json.code === 403)
   check('接线员可只读查看业主档案', (await disp.req('/api/owner-archive/list')).json.code === 0)
 
+  // ---------- v9：小区总览 / 楼栋档案 ----------
+  const cmOverview = ((await hq.req('/api/community/overview')).json || {}).data || {}
+  check('小区总览：35 栋 / 3792 户 / 60 户业主 / 22 辆车 / 19 名员工',
+    cmOverview.buildingTotal === 35 && cmOverview.householdTotal === 3792 && cmOverview.ownerTotal === 60
+    && cmOverview.vehicleTotal === 22 && cmOverview.staffTotal === 19 && cmOverview.unitTotal > 0 && cmOverview.areaTotal > 0,
+    JSON.stringify({ b: cmOverview.buildingTotal, h: cmOverview.householdTotal, o: cmOverview.ownerTotal, v: cmOverview.vehicleTotal, s: cmOverview.staffTotal }))
+  check('小区总览：收费 / 装修 / 投票治理指标与种子一致',
+    cmOverview.billCount === 223 && cmOverview.feeOverdueCount === 17 && cmOverview.collectionRate === 68
+    && cmOverview.feeAmount === 39626.6 && cmOverview.feePaid === 26845.24 && cmOverview.feeUnpaid === 12781.36
+    && cmOverview.renovationTotal === 12 && cmOverview.renovationPending === 3 && cmOverview.renovationDoing === 5
+    && cmOverview.renovationOverdue === 1 && cmOverview.voteOngoing === 2 && cmOverview.voteTotal === 4 && cmOverview.ballotTotal === 104,
+    JSON.stringify({ bill: cmOverview.billCount, overdue: cmOverview.feeOverdueCount, rate: cmOverview.collectionRate, fee: cmOverview.feeAmount, rp: cmOverview.renovationPending }))
+  check('小区总览：设备 / 消防 / 评价 / 巡检比率字段齐全',
+    typeof cmOverview.equipmentTotal === 'number' && typeof cmOverview.equipmentGoodRate === 'number'
+    && typeof cmOverview.fireTotal === 'number' && typeof cmOverview.fireOkRate === 'number'
+    && typeof cmOverview.satisfaction === 'number' && typeof cmOverview.onTimeRate === 'number'
+    && typeof cmOverview.inspectionRate === 'number' && typeof cmOverview.ownerVoteRate === 'number')
+  const cmBuildings = ((await hq.req('/api/community/buildings')).json || {}).data || []
+  check('楼栋档案：35 栋按编号排序且带六项汇总',
+    cmBuildings.length === 35 && cmBuildings[0].code === 'B1' && cmBuildings[34].code === 'B35'
+    && cmBuildings.every((b) => typeof b.zone === 'string' && typeof b.households === 'number' && typeof b.ownerCount === 'number'
+      && typeof b.orderCount === 'number' && typeof b.ordersPending === 'number' && typeof b.equipmentCount === 'number'
+      && typeof b.fireCount === 'number' && typeof b.elevatorCount === 'number'),
+    'n=' + cmBuildings.length + ' first=' + (cmBuildings[0] && cmBuildings[0].code))
+  check('楼栋档案：业主汇总 60 户 / 电梯 8 部 / 设备与消防汇总非零',
+    cmBuildings.reduce((s, b) => s + b.ownerCount, 0) === 60 && cmBuildings.reduce((s, b) => s + b.elevatorCount, 0) === 8
+    && cmBuildings.reduce((s, b) => s + b.equipmentCount, 0) > 0 && cmBuildings.reduce((s, b) => s + b.fireCount, 0) > 0)
+  const b1Detail = ((await hq.req('/api/community/building?id=B1')).json || {}).data || {}
+  check('楼栋详情：B1 含业主 / 近期工单 / 设备 / 消防电梯统计',
+    !!b1Detail.building && b1Detail.building.code === 'B1'
+    && Array.isArray(b1Detail.owners) && b1Detail.owners.length === 3
+    && Array.isArray(b1Detail.orders) && b1Detail.orders.length >= 1
+    && Array.isArray(b1Detail.equipment) && b1Detail.equipment.length === 10
+    && b1Detail.fireCount === 1 && b1Detail.elevatorCount === 2 && typeof b1Detail.inspectionPlanCount === 'number',
+    'owners=' + (b1Detail.owners && b1Detail.owners.length) + ' eq=' + (b1Detail.equipment && b1Detail.equipment.length) + ' fire=' + b1Detail.fireCount + ' elev=' + b1Detail.elevatorCount)
+  check('楼栋详情：不存在的楼栋返回 404', (await hq.req('/api/community/building?id=B99')).json.code === 404)
+  const cmZone = ((await hq.req('/api/community/zoneStats')).json || {}).data || []
+  check('小区分区统计：A/B/C 三区楼栋 12/12/11',
+    cmZone.length === 3 && cmZone.map((z) => z.buildingCount).join(',') === '12,12,11' && cmZone.every((z) => z.zone && typeof z.householdTotal === 'number'),
+    JSON.stringify(cmZone.map((z) => z.zone + ':' + z.buildingCount)))
+  check('小区总览仅后勤 / 管理员可访问(owner 403)', (await owner.req('/api/community/overview')).json.code === 403)
+
+  // ---------- v9：物业收费 ----------
+  const billOv = ((await hq.req('/api/billing/overview')).json || {}).data || {}
+  check('物业收费总览：223 张 / 应收 39626.60 / 已收 26845.24 / 收缴率 68%',
+    billOv.billCount === 223 && billOv.paidCount === 144 && billOv.unpaidCount === 79 && billOv.overdueCount === 17
+    && billOv.totalAmount === 39626.6 && billOv.paidAmount === 26845.24 && billOv.unpaidAmount === 12781.36
+    && billOv.overdueAmount === 3477.78 && billOv.collectionRate === 68,
+    JSON.stringify(billOv).slice(0, 300))
+  check('物业收费总览：当前账期与按费用类型汇总',
+    billOv.currentPeriod === '2026-12' && billOv.currentPeriodAmount === 15175.4 && billOv.currentPeriodPaid === 5871.82
+    && Array.isArray(billOv.periods) && billOv.periods[0] === '2026-12'
+    && Array.isArray(billOv.byType) && billOv.byType.length === 4,
+    JSON.stringify({ p: billOv.currentPeriod, t: billOv.byType && billOv.byType.length }))
+  const billOverdue = ((await hq.req('/api/billing/list?status=overdue&pageSize=100')).json || {}).data || {}
+  check('物业收费：逾期筛选 17 张且 overdue 标记一致', billOverdue.total === 17 && billOverdue.list.length === 17 && billOverdue.list.every((b) => b.overdue === true && b.status === 0), 'total=' + billOverdue.total)
+  const billUnpaidProp = ((await hq.req('/api/billing/list?status=0&feeType=' + encodeURIComponent('物业费') + '&pageSize=100')).json || {}).data || {}
+  check('物业收费：物业费待缴筛选 57 张', billUnpaidProp.total === 57, 'total=' + billUnpaidProp.total)
+  const billingStd = ((await hq.req('/api/billing/standards')).json || {}).data || []
+  const billingOwners = ((await hq.req('/api/billing/owners')).json || {}).data || []
+  check('物业收费：5 条收费标准 + 60 户业主下拉',
+    billingStd.length === 5 && billingStd.some((s) => s.feeType === '物业费' && Number(s.unitPrice) === 1.8) && billingOwners.length === 60,
+    'std=' + billingStd.length + ' owners=' + billingOwners.length)
+  const ownerBills = ((await owner.req('/api/billing/list?pageSize=100')).json || {}).data || {}
+  check('我的账单：业主只见本人 4 张账单', ownerBills.total === 4 && ownerBills.list.length === 4 && ownerBills.list.every((b) => b.ownerId === 1), 'total=' + ownerBills.total)
+  check('物业收费：业主不可看管理总览 / 业主下拉(403)', (await owner.req('/api/billing/overview')).json.code === 403 && (await owner.req('/api/billing/owners')).json.code === 403)
+
+  const newBillRes = await hq.req('/api/billing/save', { method: 'POST', body: { ownerId: 2, feeType: '水费', period: '2027-01', amount: 33.5, dueDate: '2027-01-31', remark: 'e2e 新增水费' } })
+  const newBill = newBillRes.json && newBillRes.json.data || {}
+  check('物业收费：新增账单成功并生成账单号',
+    newBillRes.json && newBillRes.json.code === 0 && newBill.id > 0 && /^MB/.test(newBill.billNo || '') && newBill.ownerId === 2
+    && newBill.amount === 33.5 && newBill.status === 0 && newBill.overdue === false,
+    JSON.stringify(newBillRes.json).slice(0, 200))
+  const dupBillRes = await hq.req('/api/billing/save', { method: 'POST', body: { ownerId: 2, feeType: '水费', period: '2027-01', amount: 33.5, dueDate: '2027-01-31' } })
+  check('物业收费：同业主同类型同账期重复新增被拒(409)', dupBillRes.json && dupBillRes.json.code === 409)
+  check('物业收费：金额为 0 被拒(400)', (await hq.req('/api/billing/save', { method: 'POST', body: { ownerId: 2, feeType: '电费', period: '2027-02', amount: 0, dueDate: '2027-02-28' } })).json.code === 400)
+  const remindRes = await hq.req('/api/billing/remind', { method: 'POST', body: { ids: [3] } })
+  check('物业收费：指定账单催缴返回 1 笔 173.70 元', remindRes.json && remindRes.json.code === 0 && remindRes.json.data.count === 1 && remindRes.json.data.amount === 173.7, JSON.stringify(remindRes.json && remindRes.json.data))
+  check('物业收费：业主不可替他人账单缴费(403)', (await owner.req('/api/billing/pay', { method: 'POST', body: { id: newBill.id } })).json.code === 403)
+  const hqPay = await hq.req('/api/billing/pay', { method: 'POST', body: { id: newBill.id, method: '物业前台' } })
+  check('物业收费：管理员前台收款成功', hqPay.json && hqPay.json.code === 0 && hqPay.json.data.bill.status === 1 && hqPay.json.data.bill.payMethod === '物业前台', JSON.stringify(hqPay.json).slice(0, 200))
+  check('物业收费：已缴账单重复收款被拒(409)', (await hq.req('/api/billing/pay', { method: 'POST', body: { id: newBill.id } })).json.code === 409)
+  const ownerPay = await owner.req('/api/billing/pay', { method: 'POST', body: { id: 3, method: '微信' } })
+  check('我的账单：业主微信缴纳本人账单成功',
+    ownerPay.json && ownerPay.json.code === 0 && ownerPay.json.data.bill.status === 1 && ownerPay.json.data.bill.paidAmount === 173.7
+    && ownerPay.json.data.bill.payMethod === '微信',
+    JSON.stringify(ownerPay.json && ownerPay.json.data && ownerPay.json.data.bill || ownerPay.json).slice(0, 200))
+  check('我的账单：重复缴费被拒(409)', (await owner.req('/api/billing/pay', { method: 'POST', body: { id: 3 } })).json.code === 409)
+  const ownerBills2 = ((await owner.req('/api/billing/list?pageSize=100')).json || {}).data || {}
+  check('我的账单：缴费后状态与支付方式已更新', !!ownerBills2.list.find((b) => b.id === 3) && ownerBills2.list.find((b) => b.id === 3).status === 1 && ownerBills2.list.find((b) => b.id === 3).payMethod === '微信')
+  const gen1 = await hq.req('/api/billing/generate', { method: 'POST', body: { period: '2027-02' } })
+  check('物业收费：按 2027-02 为 60 户生成物业费账单', gen1.json && gen1.json.code === 0 && gen1.json.data.created === 60 && gen1.json.data.skipped === 0 && gen1.json.data.period === '2027-02' && gen1.json.data.feeType === '物业费', JSON.stringify(gen1.json && gen1.json.data))
+  const gen2 = await hq.req('/api/billing/generate', { method: 'POST', body: { period: '2027-02' } })
+  check('物业收费：同账期重复生成全部跳过', gen2.json && gen2.json.code === 0 && gen2.json.data.created === 0 && gen2.json.data.skipped === 60, JSON.stringify(gen2.json && gen2.json.data))
+  check('物业收费：仅支持生成物业费(400)', (await hq.req('/api/billing/generate', { method: 'POST', body: { period: '2027-03', feeType: '水费' } })).json.code === 400)
+  const billOvAfter = ((await hq.req('/api/billing/overview')).json || {}).data || {}
+  check('物业收费：缴费与生成后总览同步（284 张 / 已缴 146）', billOvAfter.billCount === 284 && billOvAfter.paidCount === 146 && billOvAfter.unpaidCount === 138, JSON.stringify({ c: billOvAfter.billCount, p: billOvAfter.paidCount, u: billOvAfter.unpaidCount }))
+
+  // ---------- v9：装修备案 ----------
+  const renoOv = ((await hq.req('/api/renovation/overview')).json || {}).data || {}
+  check('装修备案：总览 12 条（3 待审核 / 5 施工中 / 2 已完工 / 2 已驳回 / 1 逾期）',
+    renoOv.total === 12 && renoOv.pending === 3 && renoOv.doing === 5 && renoOv.done === 2 && renoOv.rejected === 2 && renoOv.overdue === 1, JSON.stringify(renoOv))
+  const renoList = ((await hq.req('/api/renovation/list')).json || {}).data || []
+  check('装修备案：列表 12 条且含逾期标记', renoList.length === 12 && renoList.every((r) => typeof r.overdue === 'boolean') && renoList.filter((r) => r.overdue).length === 1, 'n=' + renoList.length)
+  const ownerReno0 = ((await owner.req('/api/renovation/list')).json || {}).data || []
+  check('我的装修：owner1 初始无装修备案', Array.isArray(ownerReno0) && ownerReno0.length === 0, 'n=' + ownerReno0.length)
+  check('装修备案：业主不可查看管理总览(403)', (await owner.req('/api/renovation/overview')).json.code === 403)
+  const renoSave1 = await owner.req('/api/renovation/save', { method: 'POST', body: { company: 'e2e 装修公司', content: '厨房翻新与橱柜更换', startDate: '2027-01-05', endDate: '2027-02-05', deposit: 2000, phone: '13800000006' } })
+  const reno1 = renoSave1.json && renoSave1.json.data || {}
+  check('我的装修：业主提交备案成功（待审核）',
+    renoSave1.json && renoSave1.json.code === 0 && reno1.id > 0 && reno1.status === 0 && reno1.ownerId === 1 && reno1.ownerName === '李明'
+    && reno1.deposit === 2000 && /^RE-/.test(reno1.applyNo || ''),
+    JSON.stringify(renoSave1.json).slice(0, 300))
+  const ownerReno1 = ((await owner.req('/api/renovation/list')).json || {}).data || []
+  check('我的装修：提交后本人列表可见 1 条', ownerReno1.length === 1 && ownerReno1[0].id === reno1.id)
+  check('装修备案：业主不可审核(403)', (await owner.req('/api/renovation/review', { method: 'POST', body: { id: reno1.id, action: 'approve' } })).json.code === 403)
+  const renoApprove = await hq.req('/api/renovation/review', { method: 'POST', body: { id: reno1.id, action: 'approve', note: 'e2e 审核通过' } })
+  check('装修备案：审核通过转施工中', renoApprove.json && renoApprove.json.code === 0 && renoApprove.json.data.status === 1 && renoApprove.json.data.reviewer === '王芳', JSON.stringify(renoApprove.json).slice(0, 200))
+  check('装修备案：重复审核被拒(409)', (await hq.req('/api/renovation/review', { method: 'POST', body: { id: reno1.id, action: 'reject', note: '重复' } })).json.code === 409)
+  const renoFinish = await hq.req('/api/renovation/finish', { method: 'POST', body: { id: reno1.id, note: 'e2e 完工验收' } })
+  check('装修备案：完工验收转已完工', renoFinish.json && renoFinish.json.code === 0 && renoFinish.json.data.status === 2 && !!renoFinish.json.data.finishedAt)
+  check('装修备案：重复完工验收被拒(409)', (await hq.req('/api/renovation/finish', { method: 'POST', body: { id: reno1.id } })).json.code === 409)
+  const renoSave2 = await hq.req('/api/renovation/save', { method: 'POST', body: { ownerId: 2, company: 'e2e 装饰公司', content: '卫生间防水施工', startDate: '2027-01-10', endDate: '2027-01-25', deposit: 500 } })
+  const reno2 = renoSave2.json && renoSave2.json.data || {}
+  check('装修备案：管理员代业主新增备案', renoSave2.json && renoSave2.json.code === 0 && reno2.id > 0 && reno2.ownerId === 2 && reno2.status === 0, JSON.stringify(renoSave2.json).slice(0, 200))
+  check('装修备案：驳回未填说明被拒(400)', (await hq.req('/api/renovation/review', { method: 'POST', body: { id: reno2.id, action: 'reject' } })).json.code === 400)
+  const renoReject = await hq.req('/api/renovation/review', { method: 'POST', body: { id: reno2.id, action: 'reject', note: 'e2e 资料不齐' } })
+  check('装修备案：驳回后状态为已驳回并记录说明', renoReject.json && renoReject.json.code === 0 && renoReject.json.data.status === 3 && /e2e 资料不齐/.test(renoReject.json.data.reviewNote || ''), JSON.stringify(renoReject.json && renoReject.json.data).slice(0, 200))
+  check('装修备案：日期先后不合法被拒(400)', (await hq.req('/api/renovation/save', { method: 'POST', body: { ownerId: 2, company: 'x', content: 'y', startDate: '2027-02-10', endDate: '2027-01-10' } })).json.code === 400)
+  const renoDel = await hq.req('/api/renovation/delete', { method: 'POST', body: { id: reno2.id } })
+  check('装修备案：删除已驳回备案成功', renoDel.json && renoDel.json.code === 0)
+  const renoListAfter = ((await hq.req('/api/renovation/list')).json || {}).data || []
+  check('装修备案：删除后列表不含该记录且共 13 条', !renoListAfter.some((r) => r.id === reno2.id) && renoListAfter.length === 13, 'n=' + renoListAfter.length)
+  const renoOvAfter = ((await hq.req('/api/renovation/overview')).json || {}).data || {}
+  check('装修备案：审核 / 验收 / 删除后总览同步', renoOvAfter.total === 13 && renoOvAfter.pending === 3 && renoOvAfter.doing === 5 && renoOvAfter.done === 3 && renoOvAfter.rejected === 2 && renoOvAfter.overdue === 1, JSON.stringify(renoOvAfter))
+
+  // ---------- v9：业主议事投票 ----------
+  const voteListHq = ((await hq.req('/api/vote/list')).json || {}).data || []
+  check('业主议事：管理端可见 4 个议题（进行中优先）', voteListHq.length === 4 && voteListHq.filter((v) => v.state === 'ongoing').length === 2 && voteListHq[0].state === 'ongoing', JSON.stringify(voteListHq.map((v) => v.id + ':' + v.state)))
+  const voteOv = ((await hq.req('/api/vote/overview')).json || {}).data || {}
+  check('业主议事：总览 4 议题 / 104 票 / 60 业主 / 参与率 92%',
+    voteOv.total === 4 && voteOv.ongoing === 2 && voteOv.upcoming === 1 && voteOv.ended === 1
+    && voteOv.totalBallots === 104 && voteOv.ownerCount === 60 && voteOv.participationRate === 92, JSON.stringify(voteOv))
+  const voteListOwner = ((await owner.req('/api/vote/list')).json || {}).data || []
+  const v1 = voteListOwner.find((v) => v.id === 1)
+  const v2 = voteListOwner.find((v) => v.id === 2)
+  const v3 = voteListOwner.find((v) => v.id === 3)
+  const v4 = voteListOwner.find((v) => v.id === 4)
+  check('业主投票：owner1 对进行中议题 1/2 可投且未投', !!v1 && v1.voted === false && v1.canVote === true && v1.myOptionId === null && !!v2 && v2.voted === false && v2.canVote === true)
+  check('业主投票：已结束议题 3 已投（有本人选项）/ 未开始议题 4 不可投', !!v3 && v3.voted === true && v3.myOptionId === 11 && v3.canVote === false && !!v4 && v4.canVote === false && v4.voted === false)
+  check('业主投票：业主不可查看投票总览(403)', (await owner.req('/api/vote/overview')).json.code === 403)
+  check('业主投票：维修人员不可查看投票列表(403)', (await worker.req('/api/vote/list')).json.code === 403)
+  const voteOpt1 = v1 && v1.options && v1.options[0]
+  const cast1 = await owner.req('/api/vote/cast', { method: 'POST', body: { voteId: 1, optionId: voteOpt1.id } })
+  check('业主投票：owner1 对议题 1 投票成功', cast1.json && cast1.json.code === 0 && cast1.json.data.myOptionId === voteOpt1.id && cast1.json.data.voted === true, JSON.stringify(cast1.json).slice(0, 200))
+  const castAgain = await owner.req('/api/vote/cast', { method: 'POST', body: { voteId: 1, optionId: voteOpt1.id } })
+  check('业主投票：重复投票被拒(409)', castAgain.json && castAgain.json.code === 409)
+  check('业主投票：已结束议题不可投票(400)', (await owner.req('/api/vote/cast', { method: 'POST', body: { voteId: 3, optionId: 11 } })).json.code === 400)
+  check('业主投票：未开始议题不可投票(400)', (await owner.req('/api/vote/cast', { method: 'POST', body: { voteId: 4, optionId: v4.options[0].id } })).json.code === 400)
+  const voteOv2 = ((await hq.req('/api/vote/overview')).json || {}).data || {}
+  check('业主议事：投票后总票数 +1 且参与率保持 92%', voteOv2.totalBallots === 105 && voteOv2.participationRate === 92, JSON.stringify(voteOv2))
+  const voteToday = fmtD(new Date())
+  const voteEnd = fmtD(new Date(Date.now() + 3 * 86400000))
+  const voteSave = await hq.req('/api/vote/save', { method: 'POST', body: { title: 'e2e 测试议题：垃圾分类投放点设置', description: 'e2e 自动测试议题', startDate: voteToday, endDate: voteEnd, options: ['选项A', '选项B', '选项C'] } })
+  const newVote = voteSave.json && voteSave.json.data || {}
+  check('业主议事：管理员发起议题并生成 3 个选项', voteSave.json && voteSave.json.code === 0 && newVote.id > 0 && newVote.options.length === 3 && newVote.state === 'ongoing' && newVote.status === 1, JSON.stringify(voteSave.json).slice(0, 250))
+  check('业主议事：少于两个选项被拒(400)', (await hq.req('/api/vote/save', { method: 'POST', body: { title: 'e2e 无效议题', startDate: voteToday, endDate: voteEnd, options: ['只有一个'] } })).json.code === 400)
+  const castNew = await owner.req('/api/vote/cast', { method: 'POST', body: { voteId: newVote.id, optionId: newVote.options[0].id } })
+  check('业主投票：对新发起议题投票成功', castNew.json && castNew.json.code === 0 && castNew.json.data.myOptionId === newVote.options[0].id)
+  const voteClose = await hq.req('/api/vote/close', { method: 'POST', body: { id: newVote.id } })
+  check('业主议事：结束投票后状态为已结束', voteClose.json && voteClose.json.code === 0 && voteClose.json.data.state === 'ended' && voteClose.json.data.status === 2)
+  check('业主议事：已结束议题不可再次投票(400)', (await owner.req('/api/vote/cast', { method: 'POST', body: { voteId: newVote.id, optionId: newVote.options[0].id } })).json.code === 400)
+  const voteDel = await hq.req('/api/vote/delete', { method: 'POST', body: { id: newVote.id } })
+  check('业主议事：删除议题成功', voteDel.json && voteDel.json.code === 0)
+  const voteListAfter = ((await hq.req('/api/vote/list')).json || {}).data || []
+  check('业主议事：删除后列表恢复 4 个议题', voteListAfter.length === 4 && !voteListAfter.some((v) => v.id === newVote.id))
+
   // ---------- 登出 ----------
   await owner.req('/api/auth/logout', { method: 'POST', body: {} })
   check('登出后访问被拒(401)', (await owner.req('/api/order/list')).json.code === 401)

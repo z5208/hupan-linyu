@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我的装修 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=2cb10d-my8nb06e">
+  <style>
+    .reno-own-head { background: linear-gradient(135deg, #0f766e 0%, #16a34a 100%); color: #fff; border: 0; box-shadow: 0 10px 26px rgba(15, 118, 110, .22); position: relative; overflow: hidden; }
+    .reno-own-head::after { content: ''; position: absolute; right: -36px; top: -56px; width: 180px; height: 180px; border-radius: 50%; background: rgba(255, 255, 255, .10); pointer-events: none; }
+    .reno-own-head .reno-own-avatar { width: 54px; height: 54px; font-size: 22px; background: rgba(255, 255, 255, .22); color: #fff; border: 1px solid rgba(255, 255, 255, .35); }
+    .reno-own-head .reno-own-sub { color: rgba(255, 255, 255, .86); font-size: 13px; }
+    .reno-own-chip { background: rgba(255, 255, 255, .20) !important; color: #fff !important; border: 1px solid rgba(255, 255, 255, .32); font-weight: 500; }
+    .reno-own-head .btn-add { background: rgba(255, 255, 255, .95); color: #0f766e; border: 0; font-weight: 600; box-shadow: 0 6px 16px rgba(15, 23, 42, .16); }
+    .reno-own-head .btn-add:hover { background: #fff; color: #115e59; }
+    .reno-id { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-weight: 700; color: #0f766e; letter-spacing: .2px; white-space: nowrap; }
+    .reno-own-item { border: 1px solid #e6edf5; border-radius: 14px; padding: 16px 18px; background: #fff; box-shadow: 0 2px 8px rgba(15, 23, 42, .035); transition: box-shadow .2s ease, border-color .2s ease; }
+    .reno-own-item:hover { border-color: #bfdbfe; box-shadow: 0 10px 24px rgba(15, 23, 42, .07); }
+    .reno-own-list { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    .reno-own-company { font-weight: 600; color: #1e293b; font-size: 15px; word-break: break-word; }
+    .reno-own-content { color: #334155; font-size: 13.5px; line-height: 1.7; white-space: pre-line; word-break: break-word; }
+    .reno-own-meta { display: flex; flex-wrap: wrap; gap: 7px 22px; font-size: 12.5px; color: #475569; }
+    .reno-own-meta .reno-meta-item i { color: #0f766e; }
+    .reno-note { border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.6; }
+    .reno-note--danger { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .reno-note--info { background: #f0f9ff; border: 1px solid #bae6fd; color: #075985; }
+    .reno-note--success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+    .reno-note-text { white-space: pre-line; word-break: break-word; }
+    .reno-overdue-tip { background: #fef2f2; border: 1px dashed #fca5a5; color: #b91c1c; border-radius: 10px; padding: 8px 12px; font-size: 13px; line-height: 1.6; }
+    .reno-pending-tip { background: #fffbeb; border: 1px dashed #fcd34d; color: #92400e; border-radius: 10px; padding: 8px 12px; font-size: 13px; line-height: 1.6; }
+    .reno-summary { background: #f8fafc; border: 1px solid #e6edf5; border-radius: 12px; padding: 12px 14px; }
+    .reno-own-head .reno-summary { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .24); color: #fff; }
+    @media (max-width: 575.98px) {
+      .hl-card { padding: 14px 12px; }
+      .reno-own-head { padding: 16px 14px; }
+      .reno-own-item { padding: 14px 13px; }
+    }
+  </style>
+</head>
+<body data-roles="owner" data-title="我的装修">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 业主身份 + 提交按钮 -->
+        <div class="hl-card reno-own-head" id="own-head">
+          <div class="d-flex flex-wrap align-items-center gap-3">
+            <span class="hl-avatar reno-own-avatar" id="own-avatar">业</span>
+            <div class="flex-grow-1" style="min-width: 180px">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="fs-5 fw-bold" id="own-name">我的装修</span>
+                <span class="badge rounded-pill reno-own-chip"><i class="bi bi-house me-1"></i><span id="own-room">正在加载房号…</span></span>
+              </div>
+              <div class="reno-own-sub mt-1"><i class="bi bi-info-circle me-1"></i>装修前请先提交备案，经物业审核通过后方可施工；施工完成后请及时联系物业进行完工验收。</div>
+            </div>
+            <button type="button" class="btn btn-add" id="own-btn-add"><i class="bi bi-plus-lg me-1"></i>提交装修备案</button>
+          </div>
+        </div>
+
+        <!-- 我的装修统计：申请总数 / 待审核 / 施工中 / 已完工 / 已驳回 / 逾期 -->
+        <div class="row g-3 mb-3" id="own-stats" aria-label="我的装修统计"></div>
+
+        <div class="hl-card">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="hl-card-title mb-0"><i class="bi bi-list-check text-success"></i>我的装修备案 <span class="badge bg-light text-secondary border ms-1" id="own-count">0</span></div>
+            <div class="small text-secondary"><i class="bi bi-bell me-1"></i>审核 / 验收结果会通过站内消息通知您</div>
+          </div>
+          <div id="own-list" aria-live="polite"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 提交装修备案弹窗 -->
+  <div class="modal fade" id="ownAddModal" tabindex="-1" aria-labelledby="ownAddLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="ownAddLabel"><i class="bi bi-plus-circle me-1 text-success"></i>提交装修备案</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="reno-summary small mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <span class="text-secondary">申请人：</span><span class="fw-semibold" id="own-form-owner">正在加载业主信息…</span>
+            </div>
+            <div class="text-secondary mt-1"><i class="bi bi-info-circle me-1"></i>申请人信息取自您的业主档案，无需填写；提交后状态为“待审核”，请耐心等待物业审核。</div>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-7">
+              <label class="form-label" for="own-company">装修公司 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="own-company" maxlength="100" placeholder="请输入装修公司或施工队名称" autocomplete="off">
+            </div>
+            <div class="col-md-5">
+              <label class="form-label" for="own-phone">联系电话</label>
+              <input type="text" class="form-control" id="own-phone" maxlength="20" inputmode="tel" placeholder="方便物业联系您（选填）" autocomplete="off">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="own-content">装修内容 <span class="text-danger">*</span></label>
+              <textarea class="form-control" id="own-content" rows="3" maxlength="500" placeholder="请填写装修范围与主要项目，如：全屋水电改造、墙面翻新、定制柜体安装"></textarea>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="own-start">开工日期 <span class="text-danger">*</span></label>
+              <input type="date" class="form-control" id="own-start">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="own-end">完工日期 <span class="text-danger">*</span></label>
+              <input type="date" class="form-control" id="own-end">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="own-deposit">装修押金（元）</label>
+              <input type="number" class="form-control" id="own-deposit" min="0" max="99999999.99" step="0.01" inputmode="decimal" placeholder="0.00">
+            </div>
+          </div>
+          <div class="alert alert-light border small mt-3 mb-0">
+            <i class="bi bi-exclamation-circle me-1"></i>请如实填写装修内容与工期，不得拆除承重墙、改变房屋主体结构；审核结果及验收通知将通过站内消息发送给您。
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-success" id="own-submit"><i class="bi bi-send me-1"></i>提交备案</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=2cb10d-my8nb06e"></script>
+  <script src="../assets/js/guard.js?v=2cb10d-my8nb06e"></script>
+  <script src="../assets/js/layout-admin.js?v=2cb10d-my8nb06e"></script>
+  <script>
+  $(function () {
+    var HL = window.HL
+    var C = HL.C, esc = HL.escapeHtml, fmt = HL.fmt, D = HL.DICT
+    var buildings = D.buildings || []
+    var moneyFmt = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+    var state = {
+      list: [],
+      owner: null,
+      listSeq: 0
+    }
+
+    // ---------------- 小工具 ----------------
+    function num(v) { var n = Number(v); return isNaN(n) ? 0 : n }
+    function money(v) { return '¥' + moneyFmt.format(num(v)) }
+    function pad2(n) { return String(n).padStart(2, '0') }
+    function ymd(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) }
+    function parseYmd(s) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''))
+      if (!m) return null
+      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+    }
+    function daysBetween(a, b) { return Math.round((b.getTime() - a.getTime()) / 86400000) }
+    function todayMidnight() { var n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()) }
+    function buildingName(code) {
+      var hit = buildings.filter(function (b) { return b.id === code })[0]
+      return hit ? hit.name : (code || '')
+    }
+    function isOverdue(r) {
+      if (r.overdue) return true
+      var end = parseYmd(r.endDate)
+      return num(r.status) === 1 && !!end && end.getTime() < todayMidnight().getTime()
+    }
+    function overdueDays(r) {
+      var end = parseYmd(r.endDate)
+      if (!end) return 0
+      var d = daysBetween(end, todayMidnight())
+      return d > 0 ? d : 0
+    }
+    function statusBadge(st) {
+      var meta = D.renovationStatus[st] || { label: '未知', badge: 'bg-secondary' }
+      return '<span class="badge rounded-pill ' + meta.badge + '">' + esc(meta.label) + '</span>'
+    }
+    function errorBox(message) {
+      return '<div class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0">' +
+        '<span><i class="bi bi-exclamation-circle me-1"></i>' + esc(message || '加载失败，请稍后重试') + '</span>' +
+        '<button type="button" class="btn btn-sm btn-outline-danger" data-retry="list"><i class="bi bi-arrow-clockwise me-1"></i>重新加载</button>' +
+        '</div>'
+    }
+    function withBusy(btn, busyText, task) {
+      var $b = $(btn)
+      if ($b.data('busy')) return Promise.reject(new Error('操作进行中，请稍候'))
+      var old = $b.html()
+      $b.data('busy', true).prop('disabled', true)
+        .html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>' + esc(busyText || '处理中…'))
+      function restore() { $b.data('busy', false).prop('disabled', false).html(old) }
+      return Promise.resolve().then(task).then(function (res) { restore(); return res }, function (err) { restore(); throw err })
+    }
+    function modalOf(id) { return bootstrap.Modal.getOrCreateInstance(document.getElementById(id)) }
+
+    // ---------------- 业主信息 ----------------
+    function renderOwnerHead() {
+      var o = state.owner || {}
+      var user = (typeof HL.currentUser === 'function' ? HL.currentUser() : null) || {}
+      var name = o.name || user.name || '业主'
+      $('#own-avatar').text(name.slice(0, 1))
+      $('#own-name').text(name)
+      if (o.building || o.room) {
+        var bn = buildingName(o.building)
+        $('#own-room').text((bn ? bn + ' · ' : '') + (o.room || ''))
+      } else {
+        $('#own-room').text('业主档案未关联房号')
+      }
+      $('#own-form-owner').text(name + ((o.building || o.room) ? ' · ' + buildingName(o.building) + ' ' + (o.room || '') : ''))
+    }
+    function loadMe() {
+      renderOwnerHead()
+      var api = HL.api && HL.api.ownerArchive
+      if (!api || typeof api.me !== 'function') return Promise.resolve()
+      return api.me().then(function (res) {
+        state.owner = (res && res.owner) || null
+        renderOwnerHead()
+      }).catch(function () {
+        // 档案接口异常不影响备案列表；姓名回退为登录用户名
+        state.owner = null
+        renderOwnerHead()
+      })
+    }
+
+    // ---------------- 统计卡（由本人备案列表计算） ----------------
+    function calcStats(list) {
+      var s = { total: list.length, pending: 0, doing: 0, done: 0, rejected: 0, overdue: 0 }
+      list.forEach(function (r) {
+        var st = num(r.status)
+        if (st === 0) s.pending++
+        else if (st === 1) s.doing++
+        else if (st === 2) s.done++
+        else if (st === 3) s.rejected++
+        if (isOverdue(r)) s.overdue++
+      })
+      return s
+    }
+    function statsLoading() {
+      var one = '<div class="col-6 col-md-4 col-xl-2"><div class="stat-card" style="min-height:104px"><div class="stat-card-body">' +
+        '<div class="stat-card-label placeholder-glow"><span class="placeholder col-6"></span></div>' +
+        '<div class="stat-card-value placeholder-glow mt-2"><span class="placeholder col-4"></span></div>' +
+        '<div class="stat-card-extra placeholder-glow"><span class="placeholder col-8"></span></div>' +
+        '</div></div></div>'
+      $('#own-stats').html(new Array(7).join(one))
+    }
+    function renderStats() {
+      var s = calcStats(state.list)
+      var cards = [
+        { title: '申请总数', value: s.total, icon: 'bi-clipboard-check', color: 'stat-card--cyan', extra: '我提交的全部装修备案' },
+        { title: '待审核', value: s.pending, icon: 'bi-hourglass-split', color: 'stat-card--orange', extra: s.pending > 0 ? '等待物业审核处理' : '暂无待审核申请' },
+        { title: '施工中', value: s.doing, icon: 'bi-hammer', color: 'stat-card--purple', extra: s.doing > 0 ? '请按备案内容文明施工' : '暂无施工中的备案' },
+        { title: '已完工', value: s.done, icon: 'bi-check2-circle', color: 'stat-card--green', extra: '已完成完工验收' },
+        { title: '已驳回', value: s.rejected, icon: 'bi-x-circle', color: 'stat-card--slate', extra: s.rejected > 0 ? '可根据说明调整后重新提交' : '暂无驳回记录' },
+        { title: '逾期', value: s.overdue, icon: 'bi-exclamation-triangle', color: 'stat-card--red', extra: s.overdue > 0 ? '请尽快联系物业验收' : '当前无逾期施工' }
+      ]
+      $('#own-stats').html(cards.map(function (c) {
+        return '<div class="col-6 col-md-4 col-xl-2">' + C.statCard(c) + '</div>'
+      }).join(''))
+    }
+
+    // ---------------- 备案列表 ----------------
+    function setListLoading() {
+      statsLoading()
+      $('#own-count').text('…')
+      $('#own-list').html('<div class="text-center text-secondary py-5"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>正在加载我的装修备案…</div>')
+    }
+    function renderItem(r) {
+      var st = num(r.status)
+      var end = parseYmd(r.endDate), start = parseYmd(r.startDate)
+      var span = (start && end) ? Math.max(1, daysBetween(start, end) + 1) : 0
+      var overdue = isOverdue(r)
+      var od = overdue ? Math.max(1, overdueDays(r)) : 0
+      var statusHtml = statusBadge(st) + (overdue
+        ? ' <span class="badge rounded-pill bg-danger ms-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>已逾期 ' + od + ' 天</span>'
+        : '')
+
+      var tip = ''
+      if (overdue) {
+        tip = '<div class="reno-overdue-tip mt-3"><i class="bi bi-exclamation-triangle-fill me-1"></i>已超过计划完工日期（逾期 ' + od + ' 天），请尽快联系物业进行完工验收。</div>'
+      } else if (st === 0) {
+        tip = '<div class="reno-pending-tip mt-3"><i class="bi bi-hourglass-split me-1"></i>备案已提交，等待物业审核；审核结果将通过站内消息通知，请耐心等待。</div>'
+      }
+
+      var note = $.trim(r.reviewNote || '')
+      var noteHtml = ''
+      if (note) {
+        var noteCls = st === 3 ? 'reno-note--danger' : (st === 2 ? 'reno-note--success' : 'reno-note--info')
+        var noteTitle = st === 3 ? '驳回说明' : (st === 2 ? '审核/验收说明' : '审核说明')
+        noteHtml = '<div class="reno-note ' + noteCls + ' mt-3">' +
+            '<div class="fw-semibold small mb-1"><i class="bi bi-chat-left-text me-1"></i>' + noteTitle + '</div>' +
+            '<div class="reno-note-text">' + esc(note) + '</div>' +
+            (r.reviewer ? '<div class="small mt-1" style="opacity:.78">审核人：' + esc(r.reviewer) +
+              (r.reviewedAt ? ' · ' + esc(fmt.datetime(r.reviewedAt)) : '') +
+              (st === 2 && r.finishedAt ? ' · 验收时间：' + esc(fmt.datetime(r.finishedAt)) : '') + '</div>' : '') +
+          '</div>'
+      } else if (r.reviewer) {
+        noteHtml = '<div class="small text-secondary mt-3"><i class="bi bi-person-check me-1"></i>审核人：' + esc(r.reviewer) +
+          (r.reviewedAt ? ' · ' + esc(fmt.datetime(r.reviewedAt)) : '') +
+          (st === 2 && r.finishedAt ? ' · 验收时间：' + esc(fmt.datetime(r.finishedAt)) : '') + '</div>'
+      }
+
+      return '<div class="reno-own-item" data-reno-id="' + num(r.id) + '">' +
+          '<div class="d-flex flex-wrap align-items-start justify-content-between gap-2">' +
+            '<div class="d-flex flex-wrap align-items-center gap-1"><span class="reno-id">' + esc(r.applyNo || '-') + '</span>' + statusHtml + '</div>' +
+            '<span class="small text-secondary text-nowrap"><i class="bi bi-clock me-1"></i>' + esc(fmt.datetime(r.createdAt)) + ' 提交</span>' +
+          '</div>' +
+          '<div class="mt-3">' +
+            '<div class="reno-own-company"><i class="bi bi-building me-1 text-secondary"></i>' + esc(r.company || '-') + '</div>' +
+            '<div class="reno-own-content mt-2">' + esc(r.content || '-') + '</div>' +
+          '</div>' +
+          '<div class="reno-own-meta mt-3">' +
+            '<span class="reno-meta-item"><i class="bi bi-calendar3 me-1"></i>' + esc(r.startDate || '-') + ' 至 ' + esc(r.endDate || '-') +
+              (span ? ' <span class="text-secondary">（共 ' + span + ' 天）</span>' : '') + '</span>' +
+            '<span class="reno-meta-item"><i class="bi bi-cash-coin me-1"></i>押金 <span class="fw-semibold">' + money(r.deposit) + '</span></span>' +
+            '<span class="reno-meta-item"><i class="bi bi-telephone me-1"></i>' + esc(r.phone || '-') + '</span>' +
+          '</div>' +
+          tip + noteHtml +
+        '</div>'
+    }
+    function renderList() {
+      var list = state.list
+      $('#own-count').text(list.length)
+      if (!list.length) {
+        $('#own-list').html(C.empty('您还没有装修备案', '点击“提交装修备案”，登记装修公司、内容与工期，经物业审核通过后即可施工'))
+        return
+      }
+      $('#own-list').html('<div class="reno-own-list">' + list.map(renderItem).join('') + '</div>')
+    }
+    function loadList() {
+      var seq = ++state.listSeq
+      setListLoading()
+      return HL.api.renovation.list().then(function (res) {
+        if (seq !== state.listSeq) return
+        state.list = Array.isArray(res) ? res : []
+        renderStats()
+        renderList()
+      }).catch(function (err) {
+        if (seq !== state.listSeq) return
+        state.list = []
+        $('#own-count').text('—')
+        $('#own-stats').html('<div class="col-12">' + errorBox(err.message || '装修统计加载失败') + '</div>')
+        $('#own-list').html('<div class="py-2">' + errorBox(err.message || '我的装修备案加载失败') + '</div>')
+      })
+    }
+    $(document).on('click', '[data-retry="list"]', function () { loadList() })
+
+    // ---------------- 提交装修备案 ----------------
+    function resetAddForm() {
+      $('#own-company').val('')
+      $('#own-content').val('')
+      $('#own-deposit').val('')
+      $('#own-phone').val((state.owner && state.owner.phone) || '')
+      var now = new Date()
+      var end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30)
+      $('#own-start').val(ymd(now))
+      $('#own-end').val(ymd(end)).removeAttr('min')
+      $('#ownAddModal .is-invalid').removeClass('is-invalid')
+      renderOwnerHead()
+    }
+    function validateAddForm() {
+      $('#ownAddModal .is-invalid').removeClass('is-invalid')
+      function fail($el, msg) {
+        $el.addClass('is-invalid').trigger('focus')
+        HL.toast(msg, 'warning')
+        return false
+      }
+      if (!$.trim($('#own-company').val() || '')) return fail($('#own-company'), '请填写装修公司')
+      if (!$.trim($('#own-content').val() || '')) return fail($('#own-content'), '请填写装修内容')
+      var startDate = $.trim($('#own-start').val() || '')
+      var endDate = $.trim($('#own-end').val() || '')
+      if (!startDate) return fail($('#own-start'), '请选择开工日期')
+      if (!endDate) return fail($('#own-end'), '请选择完工日期')
+      var sd = parseYmd(startDate), ed = parseYmd(endDate)
+      if (!sd) return fail($('#own-start'), '开工日期格式不正确，应为 yyyy-MM-dd')
+      if (!ed) return fail($('#own-end'), '完工日期格式不正确，应为 yyyy-MM-dd')
+      if (ed.getTime() < sd.getTime()) return fail($('#own-end'), '完工日期不能早于开工日期')
+      var depositRaw = $.trim($('#own-deposit').val() || '')
+      if (depositRaw !== '') {
+        var dv = Number(depositRaw)
+        if (!isFinite(dv) || dv < 0) return fail($('#own-deposit'), '押金应为不小于 0 的数字')
+        if (dv > 99999999.99) return fail($('#own-deposit'), '押金金额不能超过 99999999.99 元')
+      }
+      if ($.trim($('#own-phone').val() || '').length > 20) return fail($('#own-phone'), '联系电话不能超过 20 个字符')
+      return true
+    }
+    $('#own-btn-add').on('click', function () {
+      resetAddForm()
+      modalOf('ownAddModal').show()
+    })
+    $('#own-start').on('change', function () {
+      var v = $(this).val()
+      if (v) $('#own-end').attr('min', v)
+    })
+    $('#own-submit').on('click', function () {
+      if (!validateAddForm()) return
+      var depositRaw = $.trim($('#own-deposit').val() || '')
+      var payload = {
+        company: $.trim($('#own-company').val() || ''),
+        content: $.trim($('#own-content').val() || ''),
+        startDate: $.trim($('#own-start').val() || ''),
+        endDate: $.trim($('#own-end').val() || ''),
+        deposit: depositRaw === '' ? 0 : Number(depositRaw),
+        phone: $.trim($('#own-phone').val() || '')
+      }
+      withBusy(this, '提交中…', function () {
+        return HL.api.renovation.save(payload)
+      }).then(function (res) {
+        modalOf('ownAddModal').hide()
+        var no = res && res.applyNo ? '（编号 ' + res.applyNo + '）' : ''
+        HL.toast('装修备案已提交，请等待物业审核' + no, 'success')
+        loadList()
+      }).catch(function (err) {
+        HL.toast(err.message || '装修备案提交失败，请稍后重试', 'danger')
+      })
+    })
+
+    $(document).on('input change', '#ownAddModal .is-invalid', function () { $(this).removeClass('is-invalid') })
+
+    // ---------------- 初始化 ----------------
+    loadMe()
+    loadList()
+  })
+  </script>
+</body>
+</html>

@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>装修备案 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=2cb10d-my8nb06e">
+  <style>
+    .reno-id { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-weight: 700; color: #0f766e; letter-spacing: .2px; white-space: nowrap; }
+    .reno-table { min-width: 1120px; }
+    .reno-table thead th { white-space: nowrap; font-size: 13px; font-weight: 600; color: #64748b; background: #f8fafc; vertical-align: middle; }
+    .reno-table td { vertical-align: middle; font-size: 13.5px; }
+    .reno-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; word-break: break-word; line-height: 1.55; }
+    .reno-company { min-width: 120px; max-width: 190px; font-weight: 600; color: #1e293b; word-break: break-word; line-height: 1.5; }
+    .reno-content { min-width: 180px; max-width: 260px; color: #334155; }
+    .reno-period { white-space: nowrap; line-height: 1.7; }
+    .reno-period .sub { font-size: 12px; }
+    .reno-actions { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; min-width: 142px; }
+    .reno-actions .btn { white-space: nowrap; }
+    .reno-summary { background: #f8fafc; border: 1px solid #e6edf5; border-radius: 12px; padding: 12px 14px; }
+    .reno-summary .reno-clamp { max-width: none; }
+    .reno-owner-cell { min-width: 150px; }
+    .reno-note-tip { cursor: help; }
+    #reno-list .table-responsive { border-radius: 12px; }
+    @media (max-width: 575.98px) {
+      .hl-card { padding: 14px 12px; }
+      .reno-actions { justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body data-roles="logistics,sysadmin" data-title="装修备案">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 统计卡：总数 / 待审核 / 施工中 / 已完工 / 已驳回 / 逾期 -->
+        <div class="row g-3 mb-3" id="reno-stats" aria-label="装修备案统计"></div>
+
+        <div class="hl-card">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="hl-card-title mb-0"><i class="bi bi-brush text-primary"></i>装修备案台账</div>
+            <div class="small text-secondary"><i class="bi bi-info-circle me-1"></i>业主提交备案 → 物业审核 → 施工中 → 完工验收；施工中且已过完工日期的备案标红提示</div>
+          </div>
+
+          <!-- 筛选 + 工具栏 -->
+          <div class="hl-toolbar">
+            <select class="form-select form-select-sm" style="width:128px" id="reno-filter-status" aria-label="按状态筛选">
+              <option value="">全部状态</option>
+              <option value="0">待审核</option>
+              <option value="1">施工中</option>
+              <option value="2">已完工</option>
+              <option value="3">已驳回</option>
+            </select>
+            <select class="form-select form-select-sm" style="width:150px" id="reno-filter-building" aria-label="按楼栋筛选">
+              <option value="">全部楼栋</option>
+            </select>
+            <input type="search" class="form-control form-control-sm" style="width:260px;max-width:100%" id="reno-filter-keyword"
+                   maxlength="60" placeholder="搜索编号 / 业主 / 房号 / 装修公司" aria-label="关键字搜索">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="reno-btn-reset" title="清空筛选条件">
+              <i class="bi bi-arrow-counterclockwise me-1"></i>重置
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="reno-btn-refresh" title="刷新列表与统计">
+              <i class="bi bi-arrow-clockwise me-1"></i>刷新
+            </button>
+            <button type="button" class="btn btn-sm btn-primary ms-auto" id="reno-btn-add">
+              <i class="bi bi-plus-lg me-1"></i>新增备案
+            </button>
+          </div>
+
+          <div id="reno-list" aria-live="polite"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 新增备案（业主下拉来自业主档案） -->
+  <div class="modal fade" id="addModal" tabindex="-1" aria-labelledby="addModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="addModalLabel"><i class="bi bi-plus-circle me-1 text-primary"></i>新增装修备案</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-light border small mb-3">
+            <i class="bi bi-info-circle me-1"></i>由物业代业主登记装修申请，提交后状态为“待审核”；审核通过后方可进场施工。
+          </div>
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label" for="add-owner">业主 <span class="text-danger">*</span></label>
+              <select class="form-select" id="add-owner" aria-label="选择业主">
+                <option value="">请选择业主</option>
+              </select>
+              <div class="form-text">选择业主后自动带出联系电话；业主姓名、楼栋与房号以业主档案为准。</div>
+              <div class="alert alert-danger py-2 px-3 small mt-2 mb-0 d-none d-flex flex-wrap align-items-center justify-content-between gap-2" id="add-owner-error"></div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="add-company">装修公司 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="add-company" maxlength="100" placeholder="请输入装修公司或施工队名称" autocomplete="off">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="add-phone">联系电话</label>
+              <input type="text" class="form-control" id="add-phone" maxlength="20" inputmode="tel" placeholder="默认取业主档案电话" autocomplete="off">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="add-content">装修内容 <span class="text-danger">*</span></label>
+              <textarea class="form-control" id="add-content" rows="3" maxlength="500" placeholder="请填写装修范围与主要项目，如：全屋水电改造、墙面翻新、定制柜体安装"></textarea>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="add-start">开工日期 <span class="text-danger">*</span></label>
+              <input type="date" class="form-control" id="add-start">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="add-end">完工日期 <span class="text-danger">*</span></label>
+              <input type="date" class="form-control" id="add-end">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="add-deposit">装修押金（元）</label>
+              <input type="number" class="form-control" id="add-deposit" min="0" max="99999999.99" step="0.01" inputmode="decimal" placeholder="0.00">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="add-submit"><i class="bi bi-send me-1"></i>提交备案</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 审核弹窗（通过 / 驳回切换） -->
+  <div class="modal fade" id="reviewModal" tabindex="-1" aria-labelledby="rv-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="rv-title"><i class="bi bi-clipboard-check me-1 text-primary"></i>审核装修备案</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="reno-summary" id="rv-summary"></div>
+          <label class="form-label mt-3">审核结果 <span class="text-danger">*</span></label>
+          <div class="btn-group w-100" role="group" aria-label="审核结果">
+            <input type="radio" class="btn-check" name="reno-review-action" id="rv-action-approve" value="approve" autocomplete="off" checked>
+            <label class="btn btn-outline-success" for="rv-action-approve"><i class="bi bi-check2-circle me-1"></i>通过</label>
+            <input type="radio" class="btn-check" name="reno-review-action" id="rv-action-reject" value="reject" autocomplete="off">
+            <label class="btn btn-outline-danger" for="rv-action-reject"><i class="bi bi-x-circle me-1"></i>驳回</label>
+          </div>
+          <label class="form-label mt-3" for="rv-note" id="rv-note-label">审核说明（选填）</label>
+          <textarea class="form-control" id="rv-note" rows="3" maxlength="500" placeholder="可填写施工注意事项（选填）"></textarea>
+          <div class="form-text" id="rv-note-hint">通过后备案进入“施工中”，将通知业主。</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-success" id="rv-submit"><i class="bi bi-check2 me-1"></i>确认通过</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 完工验收弹窗 -->
+  <div class="modal fade" id="finishModal" tabindex="-1" aria-labelledby="fn-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="fn-title"><i class="bi bi-clipboard-check me-1 text-primary"></i>完工验收</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="reno-summary" id="fn-summary"></div>
+          <label class="form-label mt-3" for="fn-note">验收说明（选填）</label>
+          <textarea class="form-control" id="fn-note" rows="3" maxlength="500" placeholder="如：现场验收合格，建筑垃圾已清运，押金按约定退还"></textarea>
+          <div class="form-text">确认后备案状态变为“已完工”，验收说明将追加到审核/验收说明中，并通过站内消息通知业主。</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="fn-submit"><i class="bi bi-check2-circle me-1"></i>确认完工验收</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 删除确认弹窗 -->
+  <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="del-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="del-title"><i class="bi bi-exclamation-triangle me-1 text-danger"></i>删除装修备案</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-danger small mb-3"><i class="bi bi-exclamation-circle me-1"></i>删除后该备案记录不可恢复，请确认是否继续。</div>
+          <div class="reno-summary" id="del-summary"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-danger" id="del-submit"><i class="bi bi-trash me-1"></i>确认删除</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=2cb10d-my8nb06e"></script>
+  <script src="../assets/js/guard.js?v=2cb10d-my8nb06e"></script>
+  <script src="../assets/js/layout-admin.js?v=2cb10d-my8nb06e"></script>
+  <script>
+  $(function () {
+    var HL = window.HL
+    var C = HL.C, esc = HL.escapeHtml, fmt = HL.fmt, D = HL.DICT
+    var buildings = D.buildings || []
+    var moneyFmt = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+    var state = {
+      list: [],
+      overview: null,
+      owners: [],
+      ownersLoaded: false,
+      ownersLoading: null,
+      listSeq: 0,
+      overviewSeq: 0,
+      review: null,
+      finish: null,
+      deleting: null
+    }
+
+    // ---------------- 小工具 ----------------
+    function num(v) { var n = Number(v); return isNaN(n) ? 0 : n }
+    function money(v) { return '¥' + moneyFmt.format(num(v)) }
+    function pad2(n) { return String(n).padStart(2, '0') }
+    function ymd(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) }
+    function parseYmd(s) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''))
+      if (!m) return null
+      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+    }
+    function daysBetween(a, b) { return Math.round((b.getTime() - a.getTime()) / 86400000) }
+    function todayMidnight() { var n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()) }
+    function overdueDays(rec) {
+      var end = parseYmd(rec.endDate)
+      if (!end) return 0
+      var d = daysBetween(end, todayMidnight())
+      return d > 0 ? d : 0
+    }
+    function statusBadge(st) {
+      var meta = D.renovationStatus[st] || { label: '未知', badge: 'bg-secondary' }
+      return '<span class="badge rounded-pill ' + meta.badge + '">' + esc(meta.label) + '</span>'
+    }
+    function overdueChip(rec) {
+      return rec.overdue ? '<span class="badge rounded-pill bg-danger ms-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>逾期</span>' : ''
+    }
+    function errorBox(message, retryWhat) {
+      return '<div class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0">' +
+        '<span><i class="bi bi-exclamation-circle me-1"></i>' + esc(message || '加载失败，请稍后重试') + '</span>' +
+        (retryWhat ? '<button type="button" class="btn btn-sm btn-outline-danger" data-retry="' + esc(retryWhat) + '"><i class="bi bi-arrow-clockwise me-1"></i>重新加载</button>' : '') +
+        '</div>'
+    }
+    function withBusy(btn, busyText, task) {
+      var $b = $(btn)
+      if ($b.data('busy')) return Promise.reject(new Error('操作进行中，请稍候'))
+      var old = $b.html()
+      $b.data('busy', true).prop('disabled', true)
+        .html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>' + esc(busyText || '处理中…'))
+      function restore() { $b.data('busy', false).prop('disabled', false).html(old) }
+      return Promise.resolve().then(task).then(function (res) { restore(); return res }, function (err) { restore(); throw err })
+    }
+    function modalOf(id) { return bootstrap.Modal.getOrCreateInstance(document.getElementById(id)) }
+    function summaryHtml(rec) {
+      return '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">' +
+          '<div class="d-flex flex-wrap align-items-center gap-1"><span class="reno-id">' + esc(rec.applyNo) + '</span>' + statusBadge(num(rec.status)) + overdueChip(rec) + '</div>' +
+          '<span class="small text-secondary">' + esc(fmt.datetime(rec.createdAt)) + ' 提交</span>' +
+        '</div>' +
+        '<div class="row g-2 mt-2 small">' +
+          '<div class="col-sm-6"><span class="text-secondary">业主：</span><span class="fw-semibold">' + esc(rec.ownerName) + '</span> <span class="text-secondary">·</span> ' + esc(rec.building) + ' ' + esc(rec.room) + '</div>' +
+          '<div class="col-sm-6"><span class="text-secondary">联系电话：</span>' + esc(rec.phone || '-') + '</div>' +
+          '<div class="col-12"><span class="text-secondary">装修公司：</span>' + esc(rec.company) + '</div>' +
+          '<div class="col-12"><span class="text-secondary">工期：</span>' + esc(rec.startDate) + ' 至 ' + esc(rec.endDate) + ' <span class="text-secondary">· 押金 ' + money(rec.deposit) + '</span></div>' +
+          '<div class="col-12"><div class="text-secondary">装修内容：</div><div class="reno-clamp mt-1">' + esc(rec.content) + '</div></div>' +
+        '</div>'
+    }
+
+    // ---------------- 统计卡 ----------------
+    function statsLoading() {
+      var one = '<div class="col-6 col-md-4 col-xl-2"><div class="stat-card" style="min-height:104px"><div class="stat-card-body">' +
+        '<div class="stat-card-label placeholder-glow"><span class="placeholder col-6"></span></div>' +
+        '<div class="stat-card-value placeholder-glow mt-2"><span class="placeholder col-4"></span></div>' +
+        '<div class="stat-card-extra placeholder-glow"><span class="placeholder col-8"></span></div>' +
+        '</div></div></div>'
+      $('#reno-stats').html(new Array(7).join(one))
+    }
+    function renderStats() {
+      var o = state.overview || {}
+      var cards = [
+        { title: '备案总数', value: num(o.total), icon: 'bi-clipboard-check', color: 'stat-card--cyan', extra: '全部装修备案记录' },
+        { title: '待审核', value: num(o.pending), icon: 'bi-hourglass-split', color: 'stat-card--orange', extra: num(o.pending) > 0 ? '等待物业审核处理' : '暂无待审核申请' },
+        { title: '施工中', value: num(o.doing), icon: 'bi-hammer', color: 'stat-card--purple', extra: num(o.doing) > 0 ? '其中逾期 ' + num(o.overdue) + ' 项' : '当前无施工中的备案' },
+        { title: '已完工', value: num(o.done), icon: 'bi-check2-circle', color: 'stat-card--green', extra: '已完成完工验收' },
+        { title: '已驳回', value: num(o.rejected), icon: 'bi-x-circle', color: 'stat-card--slate', extra: '审核未通过的申请' },
+        { title: '逾期', value: num(o.overdue), icon: 'bi-exclamation-triangle', color: 'stat-card--red', extra: num(o.overdue) > 0 ? '施工中且已过完工日期' : '暂无逾期施工' }
+      ]
+      $('#reno-stats').html(cards.map(function (c) {
+        return '<div class="col-6 col-md-4 col-xl-2">' + C.statCard(c) + '</div>'
+      }).join(''))
+    }
+    function loadOverview() {
+      var seq = ++state.overviewSeq
+      if (!state.overview) statsLoading()
+      return HL.api.renovation.overview().then(function (ov) {
+        if (seq !== state.overviewSeq) return
+        state.overview = ov || {}
+        renderStats()
+      }).catch(function (err) {
+        if (seq !== state.overviewSeq) return
+        state.overview = null
+        $('#reno-stats').html('<div class="col-12">' + errorBox(err.message || '装修备案统计加载失败', 'overview') + '</div>')
+      })
+    }
+
+    // ---------------- 列表 ----------------
+    function setListLoading() {
+      $('#reno-list').html('<div class="text-center text-secondary py-5"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>正在加载装修备案…</div>')
+    }
+    function currentFilters() {
+      return {
+        status: $('#reno-filter-status').val() || '',
+        building: $('#reno-filter-building').val() || '',
+        keyword: $.trim($('#reno-filter-keyword').val() || '')
+      }
+    }
+    function hasActiveFilter() {
+      var f = currentFilters()
+      return !!(f.status || f.building || f.keyword)
+    }
+    function actionButtons(r) {
+      var st = num(r.status), id = num(r.id), out = []
+      if (st === 0) {
+        out.push('<button type="button" class="btn btn-sm btn-outline-success" data-op="approve" data-id="' + id + '"><i class="bi bi-check2 me-1"></i>通过</button>')
+        out.push('<button type="button" class="btn btn-sm btn-outline-danger" data-op="reject" data-id="' + id + '"><i class="bi bi-x-lg me-1"></i>驳回</button>')
+      } else if (st === 1) {
+        out.push('<button type="button" class="btn btn-sm btn-outline-primary" data-op="finish" data-id="' + id + '"><i class="bi bi-clipboard-check me-1"></i>完工验收</button>')
+        out.push('<button type="button" class="btn btn-sm btn-outline-danger" data-op="delete" data-id="' + id + '"><i class="bi bi-trash me-1"></i>删除</button>')
+      } else {
+        out.push('<button type="button" class="btn btn-sm btn-outline-danger" data-op="delete" data-id="' + id + '"><i class="bi bi-trash me-1"></i>删除</button>')
+      }
+      return '<div class="reno-actions">' + out.join('') + '</div>'
+    }
+    function periodHtml(r) {
+      var st = num(r.status)
+      var start = parseYmd(r.startDate), end = parseYmd(r.endDate)
+      var sub = ''
+      if (start && end) {
+        var span = Math.max(1, daysBetween(start, end) + 1)
+        sub = '<span class="text-secondary">共 ' + span + ' 天</span>'
+      }
+      if (r.overdue) {
+        var od = Math.max(1, overdueDays(r))
+        sub = '<span class="text-danger fw-semibold"><i class="bi bi-exclamation-triangle-fill me-1"></i>已逾期 ' + od + ' 天</span>'
+      } else if (st === 1 && end) {
+        var left = daysBetween(todayMidnight(), end)
+        if (left > 0) sub = '<span class="text-primary fw-semibold">剩余 ' + left + ' 天</span>'
+        else if (left === 0) sub = '<span class="text-warning-emphasis fw-semibold">今日到期</span>'
+      }
+      return '<div class="reno-period">' +
+          '<div>' + esc(r.startDate || '-') + ' <span class="text-secondary">至</span> ' + esc(r.endDate || '-') + '</div>' +
+          '<div class="sub">' + sub + '</div>' +
+        '</div>'
+    }
+    function rowHtml(r) {
+      var st = num(r.status)
+      var noteTip = r.reviewNote ? '<div class="small text-secondary mt-1 reno-note-tip" title="' + esc(r.reviewNote) + '">审核人：' + esc(r.reviewer || '-') + ' <i class="bi bi-chat-left-text"></i></div>'
+        : (r.reviewer ? '<div class="small text-secondary mt-1">审核人：' + esc(r.reviewer) + '</div>' : '')
+      return '<tr data-reno-id="' + num(r.id) + '">' +
+          '<td><div class="reno-id">' + esc(r.applyNo || '-') + '</div>' +
+            '<div class="small text-secondary text-nowrap">' + esc(fmt.datetime(r.createdAt)) + '</div></td>' +
+          '<td class="reno-owner-cell"><div class="fw-semibold">' + esc(r.ownerName || '-') + '</div>' +
+            '<div class="small text-secondary">' + esc(r.building || '-') + ' · ' + esc(r.room || '-') + '</div>' +
+            '<div class="small text-secondary"><i class="bi bi-telephone me-1"></i>' + esc(r.phone || '-') + '</div></td>' +
+          '<td><div class="reno-company">' + esc(r.company || '-') + '</div></td>' +
+          '<td><div class="reno-content reno-clamp" title="' + esc(r.content || '') + '">' + esc(r.content || '-') + '</div></td>' +
+          '<td>' + periodHtml(r) + '</td>' +
+          '<td class="text-nowrap fw-semibold">' + money(r.deposit) + '</td>' +
+          '<td><div class="d-flex flex-wrap align-items-center gap-1">' + statusBadge(st) + (r.overdue ? '<span class="badge rounded-pill bg-danger">逾期</span>' : '') + '</div>' + noteTip + '</td>' +
+          '<td class="text-end">' + actionButtons(r) + '</td>' +
+        '</tr>'
+    }
+    function renderList() {
+      var list = state.list
+      if (!list.length) {
+        $('#reno-list').html(C.empty('暂无装修备案', hasActiveFilter() ? '未找到符合筛选条件的备案，请尝试调整筛选条件或重置' : '暂无备案记录，点击“新增备案”为业主登记装修计划'))
+        return
+      }
+      $('#reno-list').html('<div class="table-responsive"><table class="table table-hover align-middle mb-0 reno-table">' +
+        '<thead><tr>' +
+          '<th>备案编号</th><th>业主/房号</th><th>装修公司</th><th>装修内容</th><th>工期</th><th>押金</th><th>状态</th><th class="text-end">操作</th>' +
+        '</tr></thead><tbody>' + list.map(rowHtml).join('') + '</tbody></table></div>')
+    }
+    function loadList() {
+      var seq = ++state.listSeq
+      setListLoading()
+      return HL.api.renovation.list(currentFilters()).then(function (res) {
+        if (seq !== state.listSeq) return
+        state.list = Array.isArray(res) ? res : []
+        renderList()
+      }).catch(function (err) {
+        if (seq !== state.listSeq) return
+        state.list = []
+        $('#reno-list').html('<div class="py-2">' + errorBox(err.message || '装修备案加载失败', 'list') + '</div>')
+      })
+    }
+    function findRecord(id) {
+      var hit = state.list.filter(function (r) { return num(r.id) === num(id) })[0]
+      return hit || null
+    }
+
+    // ---------------- 审核 / 验收 / 删除弹窗 ----------------
+    function currentReviewAction() {
+      return $('input[name="reno-review-action"]:checked').val() === 'reject' ? 'reject' : 'approve'
+    }
+    function syncReviewUi() {
+      var reject = currentReviewAction() === 'reject'
+      $('#rv-title').html('<i class="bi ' + (reject ? 'bi-x-circle' : 'bi-clipboard-check') + ' me-1 text-primary"></i>' + (reject ? '驳回装修备案' : '审核装修备案'))
+      $('#rv-note-label').html(reject ? '驳回说明 <span class="text-danger">*</span>' : '审核说明（选填）')
+      $('#rv-note').attr('placeholder', reject ? '请填写驳回原因，将随审核结果通知业主' : '可填写施工注意事项（选填）')
+      $('#rv-note-hint').text(reject ? '驳回后备案状态为“已驳回”，将通知业主并说明原因。' : '通过后备案进入“施工中”，将通知业主。')
+      $('#rv-submit').removeClass('btn-success btn-danger').addClass(reject ? 'btn-danger' : 'btn-success')
+        .html(reject ? '<i class="bi bi-x-lg me-1"></i>确认驳回' : '<i class="bi bi-check2 me-1"></i>确认通过')
+      if (!reject) $('#rv-note').removeClass('is-invalid')
+    }
+    function openReview(rec, action) {
+      state.review = rec
+      $('#rv-summary').html(summaryHtml(rec))
+      $('#rv-note').val('').removeClass('is-invalid')
+      $('input[name="reno-review-action"][value="' + (action === 'reject' ? 'reject' : 'approve') + '"]').prop('checked', true)
+      syncReviewUi()
+      modalOf('reviewModal').show()
+    }
+    function openFinish(rec) {
+      state.finish = rec
+      $('#fn-summary').html(summaryHtml(rec))
+      $('#fn-note').val('').removeClass('is-invalid')
+      modalOf('finishModal').show()
+    }
+    function openDelete(rec) {
+      state.deleting = rec
+      $('#del-summary').html(summaryHtml(rec))
+      modalOf('deleteModal').show()
+    }
+
+    $(document).on('change', 'input[name="reno-review-action"]', syncReviewUi)
+    $(document).on('click', '#reno-list [data-op]', function () {
+      var op = $(this).data('op')
+      var id = $(this).data('id')
+      var rec = findRecord(id)
+      if (!rec) { HL.toast('备案记录已变化，请刷新列表', 'warning'); loadList(); return }
+      if (op === 'approve' || op === 'reject') openReview(rec, op)
+      else if (op === 'finish') openFinish(rec)
+      else if (op === 'delete') openDelete(rec)
+    })
+    $(document).on('click', '[data-retry]', function () {
+      var what = $(this).data('retry')
+      if (what === 'overview') loadOverview()
+      else if (what === 'list') loadList()
+    })
+    $('#reviewModal').on('hidden.bs.modal', function () { state.review = null })
+    $('#finishModal').on('hidden.bs.modal', function () { state.finish = null })
+    $('#deleteModal').on('hidden.bs.modal', function () { state.deleting = null })
+
+    $('#rv-submit').on('click', function () {
+      var rec = state.review
+      if (!rec) { HL.toast('请先选择要审核的备案', 'warning'); return }
+      var action = currentReviewAction()
+      var note = $.trim($('#rv-note').val() || '')
+      if (action === 'reject' && !note) {
+        $('#rv-note').addClass('is-invalid').trigger('focus')
+        HL.toast('驳回时必须填写驳回说明', 'warning')
+        return
+      }
+      var btn = this
+      withBusy(btn, '提交中…', function () {
+        return HL.api.renovation.review({ id: num(rec.id), action: action, note: note })
+      }).then(function () {
+        modalOf('reviewModal').hide()
+        HL.toast(action === 'approve' ? '审核通过，备案进入施工中' : '已驳回该装修备案', 'success')
+        loadOverview(); loadList()
+      }).catch(function (err) {
+        HL.toast(err.message || '审核操作失败，请稍后重试', 'danger')
+        if (err.code === 409) { loadOverview(); loadList() }
+      })
+    })
+
+    $('#fn-submit').on('click', function () {
+      var rec = state.finish
+      if (!rec) { HL.toast('请先选择要验收的备案', 'warning'); return }
+      var note = $.trim($('#fn-note').val() || '')
+      withBusy(this, '提交中…', function () {
+        return HL.api.renovation.finish({ id: num(rec.id), note: note })
+      }).then(function () {
+        modalOf('finishModal').hide()
+        HL.toast('完工验收完成，已通知业主', 'success')
+        loadOverview(); loadList()
+      }).catch(function (err) {
+        HL.toast(err.message || '完工验收失败，请稍后重试', 'danger')
+        if (err.code === 409) { loadOverview(); loadList() }
+      })
+    })
+
+    $('#del-submit').on('click', function () {
+      var rec = state.deleting
+      if (!rec) { HL.toast('请先选择要删除的备案', 'warning'); return }
+      withBusy(this, '删除中…', function () {
+        return HL.api.renovation.remove({ id: num(rec.id) })
+      }).then(function () {
+        modalOf('deleteModal').hide()
+        HL.toast('已删除装修备案', 'success')
+        loadOverview(); loadList()
+      }).catch(function (err) {
+        HL.toast(err.message || '删除失败，请稍后重试', 'danger')
+        if (err.code === 404) { loadOverview(); loadList() }
+      })
+    })
+
+    // ---------------- 新增备案 ----------------
+    function fillOwnerSelect() {
+      var html = '<option value="">请选择业主</option>'
+      state.owners.forEach(function (o) {
+        var label = (o.name || '未命名业主') + ' · ' + (o.building || '-') + ' ' + (o.room || '')
+        html += '<option value="' + num(o.id) + '">' + esc(label) + '</option>'
+      })
+      $('#add-owner').html(html).prop('disabled', false)
+      if (!state.owners.length) {
+        $('#add-owner-error').removeClass('d-none').html('<span><i class="bi bi-info-circle me-1"></i>暂无可选业主档案，请先维护业主档案后再新增备案</span>')
+      } else {
+        $('#add-owner-error').addClass('d-none').empty()
+      }
+    }
+    function loadOwners() {
+      if (state.ownersLoaded) { fillOwnerSelect(); return Promise.resolve(state.owners) }
+      if (state.ownersLoading) return state.ownersLoading
+      $('#add-owner').prop('disabled', true).html('<option value="">正在加载业主档案…</option>')
+      $('#add-owner-error').addClass('d-none').empty()
+      state.ownersLoading = HL.api.ownerArchive.list().then(function (res) {
+        var list = Array.isArray(res) ? res : ((res && res.list) || [])
+        state.owners = list
+        state.ownersLoaded = true
+        state.ownersLoading = null
+        fillOwnerSelect()
+        return list
+      }).catch(function (err) {
+        state.ownersLoading = null
+        $('#add-owner').prop('disabled', true).html('<option value="">业主档案加载失败</option>')
+        $('#add-owner-error').removeClass('d-none').html(
+          '<span><i class="bi bi-exclamation-circle me-1"></i>' + esc(err.message || '业主档案加载失败') + '</span>' +
+          '<button type="button" class="btn btn-sm btn-outline-danger" id="add-owner-retry"><i class="bi bi-arrow-clockwise me-1"></i>重试</button>')
+        return []
+      })
+      return state.ownersLoading
+    }
+    $(document).on('click', '#add-owner-retry', function () { loadOwners() })
+    $('#add-owner').on('change', function () {
+      var id = num($(this).val())
+      var o = state.owners.filter(function (x) { return num(x.id) === id })[0]
+      if (o) {
+        $('#add-phone').val(o.phone || '').removeClass('is-invalid')
+      }
+    })
+
+    function resetAddForm() {
+      $('#add-owner').val('')
+      $('#add-company').val('')
+      $('#add-phone').val('')
+      $('#add-content').val('')
+      var now = new Date()
+      var end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30)
+      $('#add-start').val(ymd(now))
+      $('#add-end').val(ymd(end)).removeAttr('min')
+      $('#add-deposit').val('')
+      $('#addModal .is-invalid').removeClass('is-invalid')
+    }
+    function validateAddForm() {
+      $('#addModal .is-invalid').removeClass('is-invalid')
+      function fail($el, msg) {
+        $el.addClass('is-invalid').trigger('focus')
+        HL.toast(msg, 'warning')
+        return false
+      }
+      if (!num($('#add-owner').val())) return fail($('#add-owner'), '请选择业主')
+      if (!$.trim($('#add-company').val() || '')) return fail($('#add-company'), '请填写装修公司')
+      if (!$.trim($('#add-content').val() || '')) return fail($('#add-content'), '请填写装修内容')
+      var startDate = $.trim($('#add-start').val() || '')
+      var endDate = $.trim($('#add-end').val() || '')
+      if (!startDate) return fail($('#add-start'), '请选择开工日期')
+      if (!endDate) return fail($('#add-end'), '请选择完工日期')
+      var sd = parseYmd(startDate), ed = parseYmd(endDate)
+      if (!sd) return fail($('#add-start'), '开工日期格式不正确，应为 yyyy-MM-dd')
+      if (!ed) return fail($('#add-end'), '完工日期格式不正确，应为 yyyy-MM-dd')
+      if (ed.getTime() < sd.getTime()) return fail($('#add-end'), '完工日期不能早于开工日期')
+      var depositRaw = $.trim($('#add-deposit').val() || '')
+      if (depositRaw !== '') {
+        var dv = Number(depositRaw)
+        if (!isFinite(dv) || dv < 0) return fail($('#add-deposit'), '押金应为不小于 0 的数字')
+        if (dv > 99999999.99) return fail($('#add-deposit'), '押金金额不能超过 99999999.99 元')
+      }
+      if ($.trim($('#add-phone').val() || '').length > 20) return fail($('#add-phone'), '联系电话不能超过 20 个字符')
+      return true
+    }
+    $('#reno-btn-add').on('click', function () {
+      resetAddForm()
+      modalOf('addModal').show()
+      loadOwners()
+    })
+    $('#add-start').on('change', function () {
+      var v = $(this).val()
+      if (v) $('#add-end').attr('min', v)
+    })
+    $('#add-submit').on('click', function () {
+      if (!validateAddForm()) return
+      var depositRaw = $.trim($('#add-deposit').val() || '')
+      var payload = {
+        ownerId: num($('#add-owner').val()),
+        company: $.trim($('#add-company').val() || ''),
+        content: $.trim($('#add-content').val() || ''),
+        startDate: $.trim($('#add-start').val() || ''),
+        endDate: $.trim($('#add-end').val() || ''),
+        deposit: depositRaw === '' ? 0 : Number(depositRaw),
+        phone: $.trim($('#add-phone').val() || '')
+      }
+      withBusy(this, '提交中…', function () {
+        return HL.api.renovation.save(payload)
+      }).then(function (res) {
+        modalOf('addModal').hide()
+        var no = res && res.applyNo ? '（编号 ' + res.applyNo + '）' : ''
+        HL.toast('装修备案已提交，等待审核' + no, 'success')
+        loadOverview(); loadList()
+      }).catch(function (err) {
+        HL.toast(err.message || '装修备案提交失败，请稍后重试', 'danger')
+      })
+    })
+
+    // ---------------- 筛选与初始化 ----------------
+    $('#reno-filter-building').append(buildings.map(function (b) {
+      return '<option value="' + esc(b.id) + '">' + esc(b.name) + '（' + esc(b.id) + '）</option>'
+    }).join(''))
+    $('#reno-filter-status, #reno-filter-building').on('change', loadList)
+    $('#reno-filter-keyword')
+      .on('input', HL.debounce(loadList, 320))
+      .on('keydown', function (e) {
+        if (e.key === 'Enter' || e.which === 13) { e.preventDefault(); loadList() }
+      })
+    $('#reno-btn-reset').on('click', function () {
+      $('#reno-filter-status').val('')
+      $('#reno-filter-building').val('')
+      $('#reno-filter-keyword').val('')
+      loadList()
+    })
+    $('#reno-btn-refresh').on('click', function () {
+      loadOverview(); loadList()
+    })
+    $(document).on('input change', '#addModal .is-invalid', function () { $(this).removeClass('is-invalid') })
+    $(document).on('input change', '#rv-note.is-invalid, #fn-note.is-invalid', function () { $(this).removeClass('is-invalid') })
+
+    loadOverview()
+    loadList()
+  })
+  </script>
+</body>
+</html>

@@ -13,6 +13,7 @@ const ACCOUNTS = {
   logistics: { username: 'hqadmin', password: '123456', id: 2, name: '王芳', role: 'logistics' },
   worker: { username: 'worker1', password: '123456', id: 3, name: '张建国', role: 'worker' },
   owner: { username: 'owner1', password: '123456', id: 6, name: '李明', role: 'owner' },
+  owner3: { username: 'owner3', password: '123456', id: 8, name: '陈静', role: 'owner' },
   dispatcher: { username: 'callcenter', password: '123456', id: 10, name: '小林（接线员）', role: 'dispatcher' },
   security: { username: 'security1', password: '123456', id: 28, name: '赵铁柱', role: 'security' },
   greening: { username: 'gardener1', password: '123456', id: 31, name: '李园', role: 'greening' },
@@ -52,7 +53,15 @@ const PAGES = [
   { path: 'security/workbench.html', role: 'security', check: `document.querySelectorAll('#wb-stats .stat-card').length >= 4 && document.getElementById('wb-visitors').textContent.trim().length > 10 && document.getElementById('wb-events').textContent.trim().length > 5 && document.getElementById('wb-patrol-assign').textContent.trim().length > 5` },
   { path: 'owner/profile.html', role: 'owner', check: `document.querySelectorAll('#op-info .op-info-item').length >= 4 && document.getElementById('op-vehicles').textContent.trim().length > 5` },
   { path: 'admin/equipment.html', role: 'equipment', check: `document.querySelectorAll('#eq-stats .stat-card').length >= 4 && document.querySelectorAll('#eq-list table tbody tr').length >= 20` },
-  { path: 'admin/equipment.html', role: 'dispatcher', check: `document.querySelectorAll('#eq-stats .stat-card').length === 0` }
+  { path: 'admin/equipment.html', role: 'dispatcher', check: `document.querySelectorAll('#eq-stats .stat-card').length === 0` },
+  // ---------- v9 新页面 ----------
+  { path: 'admin/community.html', role: 'logistics', check: `document.querySelectorAll('#cm-stats .stat-card').length >= 8 && document.querySelectorAll('#building-grid .cm-bcard').length === 35 && document.querySelectorAll('#cm-todo .cm-todo').length >= 6` },
+  { path: 'admin/billing.html', role: 'logistics', check: `document.querySelectorAll('#bill-stats .stat-card').length >= 4 && document.querySelectorAll('#bill-list table tbody tr').length >= 5` },
+  { path: 'owner/billing.html', role: 'owner', check: `document.querySelectorAll('#ob-stats .stat-card').length >= 4 && document.querySelectorAll('#ob-list table tbody tr').length >= 1` },
+  { path: 'admin/renovation.html', role: 'logistics', check: `document.querySelectorAll('#reno-stats .stat-card').length >= 5 && document.querySelectorAll('#reno-list table tbody tr').length >= 10` },
+  { path: 'owner/renovation.html', role: 'owner3', check: `document.querySelectorAll('#own-stats .stat-card').length >= 5 && document.querySelectorAll('#own-list .reno-own-item').length >= 1` },
+  { path: 'admin/votes.html', role: 'logistics', check: `document.querySelectorAll('#vote-stats .stat-card').length >= 4 && document.querySelectorAll('#vote-list .vote-card').length === 4` },
+  { path: 'owner/votes.html', role: 'owner', check: `document.querySelectorAll('#vote-list .vote-card').length === 4 && document.getElementById('owner-summary').textContent.trim().length > 0` }
 ]
 
 const IGNORED = [/Not implemented: navigation/i, /Could not parse CSS/i, /getContext/i, /canvas/i, /ECHARTS/i]

@@ -1,0 +1,870 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>物业收费 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=2cb10d-my8nb06e">
+  <style>
+    .bill-money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .bill-remark { max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bill-actions { white-space: nowrap; }
+    .bill-check-col { width: 36px; }
+    .bill-row-overdue { background: #fff7f7 !important; }
+    .bill-type-box { background: #f8fafc; }
+    .bill-min-h { min-height: 18px; }
+    @media (max-width: 575.98px) {
+      .bill-remark { max-width: 120px; }
+    }
+  </style>
+</head>
+<body data-roles="logistics,sysadmin" data-title="物业收费">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- 统计卡 -->
+        <div class="row g-3 mb-2" id="bill-stats">
+          <div class="col-12">
+            <div class="text-center text-secondary py-4">
+              <span class="spinner-border spinner-border-sm me-1"></span>加载收费统计…
+            </div>
+          </div>
+        </div>
+
+        <!-- 费用构成 -->
+        <div class="hl-card py-3 mb-3 d-none" id="type-card">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <div class="fw-bold"><i class="bi bi-pie-chart me-1 text-primary"></i>费用构成</div>
+            <div class="small text-secondary" id="bill-summary"></div>
+          </div>
+          <div class="row g-2" id="type-strip"></div>
+        </div>
+
+        <!-- 账单列表 -->
+        <div class="hl-card">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="hl-card-title mb-0"><i class="bi bi-receipt-cutoff me-1 text-primary"></i>账单列表</div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-sm btn-primary" id="btn-add-bill"><i class="bi bi-plus-lg me-1"></i>新增账单</button>
+              <button type="button" class="btn btn-sm btn-outline-primary" id="btn-generate"><i class="bi bi-lightning-charge me-1"></i>生成账单</button>
+              <button type="button" class="btn btn-sm btn-outline-warning" id="btn-remind"><i class="bi bi-megaphone me-1"></i>批量催缴</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-refresh"><i class="bi bi-arrow-clockwise me-1"></i>刷新</button>
+            </div>
+          </div>
+
+          <div class="hl-toolbar flex-wrap" style="row-gap:8px">
+            <select class="form-select form-select-sm" style="width:132px" id="f-period" aria-label="筛选账期">
+              <option value="">全部账期</option>
+            </select>
+            <select class="form-select form-select-sm" style="width:140px" id="f-type" aria-label="筛选费用类型">
+              <option value="">全部类型</option>
+            </select>
+            <select class="form-select form-select-sm" style="width:150px" id="f-building" aria-label="筛选楼栋">
+              <option value="">全部楼栋</option>
+            </select>
+            <select class="form-select form-select-sm" style="width:118px" id="f-status" aria-label="筛选账单状态">
+              <option value="">全部状态</option>
+              <option value="0">待缴</option>
+              <option value="1">已缴</option>
+              <option value="overdue">逾期</option>
+            </select>
+            <input type="text" class="form-control form-control-sm" style="width:230px" id="f-keyword" maxlength="60"
+                   placeholder="搜索业主 / 房号 / 账单号" autocomplete="off" aria-label="关键字搜索">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-reset"><i class="bi bi-arrow-counterclockwise me-1"></i>重置筛选</button>
+            <span class="small text-secondary ms-auto bill-min-h" id="bill-selected-info">勾选未缴账单可定向催缴</span>
+          </div>
+
+          <div id="bill-list" class="mt-3"></div>
+          <div id="bill-pager" class="mt-3"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 新增账单 Modal -->
+  <div class="modal fade" id="billModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-plus-circle me-1 text-primary"></i>新增账单</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label" for="bm-owner">业主 <span class="text-danger">*</span></label>
+              <select class="form-select" id="bm-owner">
+                <option value="">请选择业主</option>
+              </select>
+              <div class="form-text">业主姓名、楼栋、房号由业主档案自动带入账单。</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="bm-type">费用类型 <span class="text-danger">*</span></label>
+              <select class="form-select" id="bm-type"></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="bm-period">账期 <span class="text-danger">*</span></label>
+              <input type="month" class="form-control" id="bm-period" placeholder="yyyy-MM">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="bm-amount">应缴金额（元） <span class="text-danger">*</span></label>
+              <input type="number" class="form-control" id="bm-amount" min="0.01" step="0.01" inputmode="decimal" placeholder="如 173.70">
+              <div class="form-text bill-min-h" id="bm-amount-hint">请输入应缴金额，最多两位小数</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="bm-due">应缴日 <span class="text-danger">*</span></label>
+              <input type="date" class="form-control" id="bm-due">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="bm-remark">备注</label>
+              <input type="text" class="form-control" id="bm-remark" maxlength="200" placeholder="如：按建筑面积计收，每月一期">
+            </div>
+          </div>
+          <div class="alert alert-light border small mt-3 mb-0">
+            <i class="bi bi-info-circle me-1"></i>同一业主 + 费用类型 + 账期只能存在一张账单，重复保存将被拒绝；账单号自动生成。
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="bm-save"><i class="bi bi-check2 me-1"></i>保存账单</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 收款 Modal -->
+  <div class="modal fade" id="payModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-cash-coin me-1 text-success"></i>账单收款</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="pay-id">
+          <div id="pay-info" class="border rounded-3 p-3 mb-3 bg-light-subtle"></div>
+          <label class="form-label" for="pay-method">收费方式 <span class="text-danger">*</span></label>
+          <select class="form-select" id="pay-method"></select>
+          <div class="form-text">确认后账单状态将更新为「已缴」，并记录收款时间与收费方式；该操作不可撤销。</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-success" id="pay-confirm"><i class="bi bi-check2-circle me-1"></i>确认收款</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 生成账单 Modal -->
+  <div class="modal fade" id="genModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-lightning-charge me-1 text-primary"></i>生成账单</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-light border small">
+            <i class="bi bi-info-circle me-1 text-primary"></i>为所有在住业主批量生成指定账期的<b>物业费</b>账单，金额 = 建筑面积 × 1.8 元/㎡·月（四舍五入保留两位小数）。同业主 + 物业费 + 账期已存在的账单会自动跳过。
+          </div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="gen-period">账期 <span class="text-danger">*</span></label>
+              <input type="month" class="form-control" id="gen-period" placeholder="yyyy-MM">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="gen-type">费用类型</label>
+              <select class="form-select" id="gen-type">
+                <option value="物业费">物业费</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-text mt-2">账期默认为最新账期的下一个账期，可自行修改；应缴日默认为该账期最后一天；生成后可筛选该账期核对结果。</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary" id="gen-confirm"><i class="bi bi-lightning-charge me-1"></i>开始生成</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 批量催缴 Modal -->
+  <div class="modal fade" id="remindModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title"><i class="bi bi-megaphone me-1 text-warning"></i>批量催缴</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div id="remind-info"></div>
+          <div class="alert alert-light border small mb-0">
+            <i class="bi bi-info-circle me-1"></i>催缴通过站内消息发送给对应业主账号；同一账单可重复提醒，发送后将刷新统计与列表。
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-warning" id="remind-confirm"><i class="bi bi-send me-1"></i>发送提醒</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=2cb10d-my8nb06e"></script>
+  <script src="../assets/js/guard.js?v=2cb10d-my8nb06e"></script>
+  <script src="../assets/js/layout-admin.js?v=2cb10d-my8nb06e"></script>
+  <script>
+  $(function () {
+    'use strict'
+    var C = window.HL.C, esc = window.HL.escapeHtml, fmt = window.HL.fmt, D = window.HL.DICT || {}
+    var api = window.HL.api.billing
+    var toast = window.HL.toast
+
+    var FEE_TYPES = (D.feeTypes && D.feeTypes.length) ? D.feeTypes.slice() : ['物业费', '水费', '电费', '车位管理费', '装修垃圾清运费']
+    var PAY_METHODS = (D.payMethods && D.payMethods.length) ? D.payMethods.slice() : ['微信', '支付宝', '物业前台', '银行卡']
+    var TYPE_ICONS = {
+      '物业费': 'bi-buildings', '水费': 'bi-droplet', '电费': 'bi-lightning-charge',
+      '车位管理费': 'bi-car-front', '装修垃圾清运费': 'bi-truck'
+    }
+
+    var state = {
+      page: 1,
+      pageSize: 10,
+      total: 0,
+      list: [],
+      overview: null,
+      owners: [],
+      ownersLoading: null,
+      remindPayload: {},
+      seq: { overview: 0, list: 0 }
+    }
+
+    // ==================== 小工具 ====================
+    function pad(n) { return String(n).padStart(2, '0') }
+    function currentMonth() {
+      var d = new Date()
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1)
+    }
+    function monthEnd(ym) {
+      var parts = String(ym || '').split('-')
+      if (parts.length !== 2) return ''
+      var y = Number(parts[0]), m = Number(parts[1])
+      if (!y || !m) return ''
+      return y + '-' + pad(m) + '-' + pad(new Date(y, m, 0).getDate())
+    }
+    function nextMonth(ym) {
+      var parts = String(ym || '').split('-')
+      if (parts.length !== 2) return currentMonth()
+      var y = Number(parts[0]), m = Number(parts[1])
+      if (!y || !m) return currentMonth()
+      var d = new Date(y, m, 1)
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1)
+    }
+    function money(v) {
+      var n = Number(v)
+      if (!isFinite(n)) n = 0
+      return '¥' + n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    }
+    function plainAmount(v) {
+      var n = Number(v)
+      if (!isFinite(n)) n = 0
+      return n.toFixed(2)
+    }
+    function findBill(id) {
+      for (var i = 0; i < state.list.length; i++) {
+        if (String(state.list[i].id) === String(id)) return state.list[i]
+      }
+      return null
+    }
+    function findOwner(id) {
+      for (var i = 0; i < state.owners.length; i++) {
+        if (String(state.owners[i].id) === String(id)) return state.owners[i]
+      }
+      return null
+    }
+    function modalEl(id) { return document.getElementById(id) }
+    function showModal(id) { bootstrap.Modal.getOrCreateInstance(modalEl(id)).show() }
+    function hideModal(id) {
+      var el = modalEl(id)
+      if (!el) return
+      var m = bootstrap.Modal.getInstance(el)
+      if (m) m.hide()
+    }
+    function loadingHtml(text) {
+      return '<div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-1"></span>' + esc(text || '加载中…') + '</div>'
+    }
+    function failLoad(err, $target, retryKey) {
+      var msg = (err && err.message) || '加载失败，请稍后重试'
+      toast(msg, 'danger')
+      if ($target && $target.length) {
+        $target.html('<div class="alert alert-light border text-center text-danger mb-0 py-4"><i class="bi bi-cloud-slash me-1"></i>' +
+          esc(msg) + ' <button type="button" class="btn btn-sm btn-outline-primary ms-2" data-retry="' + esc(retryKey || 'all') + '">重新加载</button></div>')
+      }
+    }
+    /** 按钮防重复点击 + 统一错误 toast；成功后在任务内部刷新数据。 */
+    function withBusy($btn, task, loadingText) {
+      if ($btn.data('busy')) return Promise.resolve()
+      var oldHtml = $btn.html()
+      $btn.data('busy', true).prop('disabled', true)
+        .html('<span class="spinner-border spinner-border-sm me-1"></span>' + esc(loadingText || '处理中…'))
+      return Promise.resolve().then(task).catch(function (err) {
+        toast((err && err.message) || '操作失败，请稍后重试', 'danger')
+      }).then(function () {
+        $btn.data('busy', false).prop('disabled', false)
+        if ($btn.closest('body').length) $btn.html(oldHtml)
+      })
+    }
+
+    // ==================== 初始化筛选项 ====================
+    $('#f-type').html('<option value="">全部类型</option>' + FEE_TYPES.map(function (t) {
+      return '<option value="' + esc(t) + '">' + esc(t) + '</option>'
+    }).join(''))
+    $('#f-building').html('<option value="">全部楼栋</option>' + (D.buildings || []).map(function (b) {
+      return '<option value="' + esc(b.id) + '">' + esc(b.id + ' ' + b.name) + '</option>'
+    }).join(''))
+    $('#bm-type').html(FEE_TYPES.map(function (t) {
+      return '<option value="' + esc(t) + '">' + esc(t) + '</option>'
+    }).join(''))
+
+    // ==================== 总览 / 统计 ====================
+    function loadOverview() {
+      var seq = ++state.seq.overview
+      if (!state.overview) {
+        $('#bill-stats').html('<div class="col-12"><div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-1"></span>加载收费统计…</div></div>')
+      }
+      return api.overview().then(function (d) {
+        if (seq !== state.seq.overview) return
+        state.overview = d || {}
+        renderStats(state.overview)
+        renderTypeStrip(state.overview)
+        fillPeriodOptions()
+      }).catch(function (err) {
+        if (seq !== state.seq.overview) return
+        var msg = (err && err.message) || '收费统计加载失败'
+        toast(msg, 'danger')
+        $('#bill-stats').html('<div class="col-12"><div class="alert alert-light border text-center text-danger mb-0 py-4"><i class="bi bi-cloud-slash me-1"></i>' +
+          esc(msg) + ' <button type="button" class="btn btn-sm btn-outline-primary ms-2" data-retry="overview">重新加载</button></div></div>')
+      })
+    }
+
+    function renderStats(d) {
+      var rate = Number(d.collectionRate || 0)
+      var curLabel = esc(d.currentPeriod || '—')
+      $('#bill-stats').html(
+        '<div class="col-12 col-sm-6 col-md-4 col-xl-3">' + C.statCard({
+          title: '本期应收', value: money(d.currentPeriodAmount), icon: 'bi-calendar2-range',
+          color: 'stat-card--cyan', extra: curLabel + ' 账期 · 本期已收 ' + money(d.currentPeriodPaid)
+        }) + '</div>' +
+        '<div class="col-12 col-sm-6 col-md-4 col-xl-3">' + C.statCard({
+          title: '累计已收', value: money(d.paidAmount), icon: 'bi-cash-stack',
+          color: 'stat-card--green', extra: '已缴 ' + Number(d.paidCount || 0) + ' 张 · 累计应收 ' + money(d.totalAmount)
+        }) + '</div>' +
+        '<div class="col-12 col-sm-6 col-md-4 col-xl-3">' + C.statCard({
+          title: '欠费金额', value: money(d.unpaidAmount), icon: 'bi-exclamation-circle',
+          color: 'stat-card--orange', extra: Number(d.unpaidCount || 0) + ' 张待缴账单'
+        }) + '</div>' +
+        '<div class="col-12 col-sm-6 col-md-4 col-xl-3">' + C.statCard({
+          title: '逾期账单', value: Number(d.overdueCount || 0) + ' 笔', icon: 'bi-alarm',
+          color: 'stat-card--red', extra: '逾期金额 ' + money(d.overdueAmount)
+        }) + '</div>' +
+        '<div class="col-12 col-sm-6 col-md-4 col-xl-3">' + C.statCard({
+          title: '收缴率', value: rate + '%', icon: 'bi-graph-up-arrow',
+          color: 'stat-card--purple', extra: '累计已收 ÷ 累计应收 × 100%'
+        }) + '</div>' +
+        '<div class="col-12 col-sm-6 col-md-4 col-xl-3">' + C.statCard({
+          title: '账单总数', value: Number(d.billCount || 0) + ' 张', icon: 'bi-receipt',
+          color: 'stat-card--slate', extra: '已缴 ' + Number(d.paidCount || 0) + ' · 待缴 ' + Number(d.unpaidCount || 0)
+        }) + '</div>'
+      )
+      $('#bill-summary').text('累计应收 ' + money(d.totalAmount) + ' · 共 ' + Number(d.billCount || 0) + ' 张账单')
+    }
+
+    function renderTypeStrip(d) {
+      var types = d.byType || []
+      $('#type-card').removeClass('d-none')
+      if (!types.length) {
+        $('#type-strip').html('<div class="col-12 small text-secondary">暂无费用分类数据</div>')
+        return
+      }
+      $('#type-strip').html(types.map(function (t) {
+        var icon = TYPE_ICONS[t.feeType] || 'bi-tag'
+        return '<div class="col-6 col-md-4 col-xxl-3">' +
+          '<div class="border rounded-3 p-2 h-100 bill-type-box">' +
+            '<div class="d-flex align-items-center justify-content-between mb-1">' +
+              '<span class="fw-bold small text-truncate"><i class="bi ' + icon + ' me-1 text-primary"></i>' + esc(t.feeType || '-') + '</span>' +
+              '<span class="badge bg-light text-secondary border">' + Number(t.count || 0) + ' 笔</span>' +
+            '</div>' +
+            '<div class="d-flex justify-content-between small text-secondary"><span>应收</span><span class="bill-money">' + money(t.amount) + '</span></div>' +
+            '<div class="d-flex justify-content-between small"><span class="text-success">已收</span><span class="bill-money">' + money(t.paid) + '</span></div>' +
+            '<div class="d-flex justify-content-between small"><span class="text-danger">欠费</span><span class="bill-money">' + money(t.unpaid) + '</span></div>' +
+          '</div>' +
+        '</div>'
+      }).join(''))
+    }
+
+    function fillPeriodOptions() {
+      var periods = (state.overview && state.overview.periods) || []
+      var cur = $('#f-period').val()
+      $('#f-period').html('<option value="">全部账期</option>' + periods.map(function (p) {
+        return '<option value="' + esc(p) + '">' + esc(p) + '</option>'
+      }).join(''))
+      if (cur && periods.indexOf(cur) >= 0) $('#f-period').val(cur)
+    }
+
+    // ==================== 账单列表 ====================
+    function listParams() {
+      return {
+        status: $('#f-status').val() || '',
+        feeType: $('#f-type').val() || '',
+        period: $('#f-period').val() || '',
+        building: $('#f-building').val() || '',
+        keyword: $.trim($('#f-keyword').val() || ''),
+        page: state.page,
+        pageSize: state.pageSize
+      }
+    }
+
+    function hasFilter() {
+      return !!($('#f-status').val() || $('#f-type').val() || $('#f-period').val() || $('#f-building').val() || $.trim($('#f-keyword').val() || ''))
+    }
+
+    function loadList() {
+      var seq = ++state.seq.list
+      $('#bill-list').html(loadingHtml('加载账单列表…'))
+      $('#bill-pager').empty()
+      updateSelectionInfo()
+      return api.list(listParams()).then(function (res) {
+        if (seq !== state.seq.list) return
+        res = res || {}
+        var total = Number(res.total || 0)
+        var list = res.list || []
+        if (total === 0 && state.page !== 1) {
+          state.page = 1
+          loadList()
+          return
+        }
+        var totalPages = Math.max(1, Math.ceil(total / state.pageSize))
+        if (state.page > totalPages) {
+          state.page = totalPages
+          loadList()
+          return
+        }
+        state.total = total
+        state.list = list
+        renderList()
+        renderPager()
+        updateSelectionInfo()
+      }).catch(function (err) {
+        if (seq !== state.seq.list) return
+        failLoad(err, $('#bill-list'), 'list')
+        $('#bill-pager').empty()
+        updateSelectionInfo()
+      })
+    }
+
+    function renderList() {
+      if (!state.list.length) {
+        $('#bill-list').html(C.empty(
+          hasFilter() ? '当前筛选条件下没有账单' : '暂无账单',
+          hasFilter() ? '请调整筛选条件，或点击“重置筛选”查看全部账单' : '点击“新增账单”录入单项费用，或点击“生成账单”批量生成物业费'
+        ))
+        return
+      }
+      var html = '<div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr>' +
+        '<th class="bill-check-col"><input type="checkbox" class="form-check-input" id="bill-check-all" aria-label="全选本页未缴账单" title="全选本页未缴账单"></th>' +
+        '<th style="min-width:135px">账单号</th>' +
+        '<th style="min-width:150px">业主 / 房号</th>' +
+        '<th>费用类型</th>' +
+        '<th>账期</th>' +
+        '<th class="text-end">应缴金额</th>' +
+        '<th class="text-end">实缴金额</th>' +
+        '<th>状态</th>' +
+        '<th>应缴日</th>' +
+        '<th class="text-end" style="min-width:150px">操作 / 缴费信息</th>' +
+        '</tr></thead><tbody>'
+      state.list.forEach(function (b) {
+        var paid = Number(b.status) === 1
+        var overdue = !!b.overdue
+        var statusBadge = paid
+          ? '<span class="badge bg-success">已缴</span>'
+          : overdue
+            ? '<span class="badge bg-danger">逾期</span>'
+            : '<span class="badge bg-warning text-dark">待缴</span>'
+        var dueCell = overdue
+          ? '<span class="text-danger fw-bold bill-money">' + esc(b.dueDate || '-') + '</span><div class="small text-danger">已逾期</div>'
+          : '<span class="bill-money">' + esc(b.dueDate || '-') + '</span>'
+        var ops
+        if (paid) {
+          ops = '<div class="small"><i class="bi bi-check-circle me-1 text-success"></i>' + esc(b.payMethod || '—') + '</div>' +
+            '<div class="small text-secondary bill-money">' + esc(b.paidAt ? fmt.datetime(b.paidAt) : '—') + '</div>'
+        } else {
+          ops = '<button type="button" class="btn btn-sm btn-success" data-bill-pay="' + b.id + '"><i class="bi bi-cash-coin me-1"></i>收款</button>' +
+            (overdue ? ' <span class="badge bg-danger-subtle text-danger border border-danger-subtle">逾期</span>' : '')
+        }
+        var check = paid ? '' : '<input type="checkbox" class="form-check-input" data-bill-check="' + b.id + '" value="' + b.id + '" aria-label="选择账单 ' + esc(b.billNo) + '">'
+        html += '<tr' + (overdue ? ' class="bill-row-overdue"' : '') + '>' +
+          '<td>' + check + '</td>' +
+          '<td><div class="fw-semibold small bill-money">' + esc(b.billNo || '-') + '</div>' +
+            (b.remark ? '<div class="small text-secondary bill-remark" title="' + esc(b.remark) + '">' + esc(b.remark) + '</div>' : '') +
+          '</td>' +
+          '<td><div class="fw-bold">' + esc(b.ownerName || '-') + '</div><div class="small text-secondary">' + esc(b.building || '') + ' ' + esc(b.room || '') + '</div></td>' +
+          '<td><span class="badge bg-light text-dark border">' + esc(b.feeType || '-') + '</span></td>' +
+          '<td class="bill-money">' + esc(b.period || '-') + '</td>' +
+          '<td class="text-end fw-bold bill-money">' + money(b.amount) + '</td>' +
+          '<td class="text-end bill-money">' + (paid ? money(b.paidAmount) : '<span class="text-secondary">—</span>') + '</td>' +
+          '<td>' + statusBadge + '</td>' +
+          '<td>' + dueCell + '</td>' +
+          '<td class="text-end bill-actions">' + ops + '</td>' +
+          '</tr>'
+      })
+      html += '</tbody></table></div>'
+      $('#bill-list').html(html)
+    }
+
+    function renderPager() {
+      var totalPages = Math.max(1, Math.ceil(state.total / state.pageSize))
+      if (!state.total) {
+        $('#bill-pager').empty()
+        return
+      }
+      var start = (state.page - 1) * state.pageSize + 1
+      var end = Math.min(state.total, state.page * state.pageSize)
+      var pageNums = []
+      for (var p = 1; p <= totalPages; p++) {
+        if (p === 1 || p === totalPages || Math.abs(p - state.page) <= 1) pageNums.push(p)
+      }
+      var items = ''
+      items += '<li class="page-item' + (state.page <= 1 ? ' disabled' : '') + '"><button type="button" class="page-link" data-page="' + (state.page - 1) + '" aria-label="上一页"' + (state.page <= 1 ? ' disabled' : '') + '><i class="bi bi-chevron-left"></i></button></li>'
+      var prev = 0
+      pageNums.forEach(function (n) {
+        if (prev && n - prev > 1) items += '<li class="page-item disabled"><span class="page-link">…</span></li>'
+        items += '<li class="page-item' + (n === state.page ? ' active' : '') + '"><button type="button" class="page-link" data-page="' + n + '">' + n + '</button></li>'
+        prev = n
+      })
+      items += '<li class="page-item' + (state.page >= totalPages ? ' disabled' : '') + '"><button type="button" class="page-link" data-page="' + (state.page + 1) + '" aria-label="下一页"' + (state.page >= totalPages ? ' disabled' : '') + '><i class="bi bi-chevron-right"></i></button></li>'
+      var sizeOptions = [10, 20, 50].map(function (n) {
+        return '<option value="' + n + '"' + (n === state.pageSize ? ' selected' : '') + '>' + n + ' 条</option>'
+      }).join('')
+      $('#bill-pager').html(
+        '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2">' +
+          '<div class="small text-secondary">共 <b>' + state.total + '</b> 条，当前第 ' + start + '-' + end + ' 条 · 第 ' + state.page + '/' + totalPages + ' 页</div>' +
+          '<div class="d-flex flex-wrap align-items-center gap-2">' +
+            '<label class="small text-secondary mb-0" for="bill-page-size">每页</label>' +
+            '<select id="bill-page-size" class="form-select form-select-sm" style="width:86px" aria-label="每页条数">' + sizeOptions + '</select>' +
+            '<ul class="pagination pagination-sm mb-0">' + items + '</ul>' +
+          '</div>' +
+        '</div>'
+      )
+    }
+
+    function updateSelectionInfo() {
+      var $all = $('#bill-list [data-bill-check]')
+      var $sel = $all.filter(':checked')
+      var $info = $('#bill-selected-info')
+      if (!$sel.length) {
+        $info.text($all.length ? '勾选未缴账单可定向催缴' : '本页暂无可催缴账单')
+        $('#bill-check-all').prop('checked', false).prop('indeterminate', false)
+        return
+      }
+      var sum = 0
+      $sel.each(function () {
+        var b = findBill($(this).val())
+        if (b) sum += Number(b.amount) || 0
+      })
+      $info.html('已选 <b>' + $sel.length + '</b> 笔未缴，合计 <b class="bill-money">' + money(sum) + '</b>')
+      $('#bill-check-all').prop('checked', $sel.length === $all.length).prop('indeterminate', $sel.length > 0 && $sel.length < $all.length)
+    }
+
+    function selectedUnpaid() {
+      var result = []
+      $('#bill-list [data-bill-check]:checked').each(function () {
+        var b = findBill($(this).val())
+        if (b) result.push({ id: Number(b.id), amount: Number(b.amount) || 0 })
+      })
+      return result
+    }
+
+    // ==================== 筛选 / 分页事件 ====================
+    $('#f-status, #f-type, #f-period, #f-building').on('change', function () {
+      state.page = 1
+      loadList()
+    })
+    $('#f-keyword').on('input', window.HL.debounce(function () {
+      state.page = 1
+      loadList()
+    }, 320)).on('keydown', function (e) {
+      if (e.key === 'Enter' || e.which === 13) {
+        e.preventDefault()
+        state.page = 1
+        loadList()
+      }
+    })
+    $('#btn-reset').on('click', function () {
+      $('#f-status, #f-type, #f-period, #f-building, #f-keyword').val('')
+      state.page = 1
+      loadList()
+    })
+    $('#btn-refresh').on('click', function () {
+      withBusy($(this), function () {
+        return Promise.all([loadOverview(), loadList()])
+      }, '刷新中…')
+    })
+    $(document).on('click', '#bill-pager [data-page]', function () {
+      if ($(this).is(':disabled')) return
+      var p = Number($(this).data('page'))
+      var totalPages = Math.max(1, Math.ceil(state.total / state.pageSize))
+      if (!p || p === state.page || p < 1 || p > totalPages) return
+      state.page = p
+      loadList()
+    })
+    $(document).on('change', '#bill-page-size', function () {
+      var n = Number($(this).val())
+      if ([10, 20, 50].indexOf(n) < 0) n = 10
+      state.pageSize = n
+      state.page = 1
+      loadList()
+    })
+    $(document).on('change', '#bill-check-all', function () {
+      $('#bill-list [data-bill-check]').prop('checked', $(this).prop('checked'))
+      updateSelectionInfo()
+    })
+    $(document).on('change', '[data-bill-check]', updateSelectionInfo)
+
+    // ==================== 新增账单 ====================
+    function ensureOwners() {
+      if (state.owners.length) return Promise.resolve(state.owners)
+      if (state.ownersLoading) return state.ownersLoading
+      state.ownersLoading = api.owners().then(function (list) {
+        state.owners = list || []
+        state.ownersLoading = null
+        return state.owners
+      }).catch(function (err) {
+        state.ownersLoading = null
+        throw err
+      })
+      return state.ownersLoading
+    }
+
+    function fillOwnerSelect() {
+      var html = '<option value="">请选择业主</option>' + state.owners.map(function (o) {
+        var area = Number(o.area || 0)
+        return '<option value="' + o.id + '">' + esc((o.name || '') + ' · ' + (o.building || '') + ' ' + (o.room || '') + ' · ' + area.toFixed(2) + '㎡') + '</option>'
+      }).join('')
+      $('#bm-owner').html(html)
+    }
+
+    function resetBillForm() {
+      fillOwnerSelect()
+      $('#bm-owner').val('')
+      $('#bm-type').val(FEE_TYPES[0] || '物业费')
+      var cur = currentMonth()
+      $('#bm-period').val(cur)
+      $('#bm-due').val(monthEnd(cur))
+      $('#bm-amount').val('')
+      $('#bm-remark').val('')
+      $('#bm-amount-hint').text('请输入应缴金额，最多两位小数')
+    }
+
+    function updateOwnerAmountHint() {
+      var owner = findOwner(Number($('#bm-owner').val()))
+      var type = $('#bm-type').val()
+      if (owner && type === '物业费') {
+        var ref = Math.round(Number(owner.area || 0) * 1.8 * 100) / 100
+        $('#bm-amount-hint').html('按建筑面积 ' + Number(owner.area || 0).toFixed(2) + '㎡ × 1.8 元/㎡·月，参考金额 ' + money(ref) +
+          ' <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="bm-fill-amount">填入</button>')
+      } else {
+        $('#bm-amount-hint').text('请输入应缴金额，最多两位小数')
+      }
+    }
+
+    $('#btn-add-bill').on('click', function () {
+      var $btn = $(this)
+      if ($btn.data('busy')) return
+      if (state.owners.length) {
+        resetBillForm()
+        showModal('billModal')
+        setTimeout(function () { $('#bm-owner').trigger('focus') }, 250)
+        return
+      }
+      withBusy($btn, function () {
+        return ensureOwners().then(function () {
+          if (!state.owners.length) {
+            toast('暂无可选业主，请先维护业主档案', 'warning')
+            return
+          }
+          resetBillForm()
+          showModal('billModal')
+          setTimeout(function () { $('#bm-owner').trigger('focus') }, 250)
+        })
+      }, '加载业主…')
+    })
+    $('#bm-owner, #bm-type').on('change', updateOwnerAmountHint)
+    $(document).on('click', '#bm-fill-amount', function () {
+      var owner = findOwner(Number($('#bm-owner').val()))
+      if (!owner) return
+      var ref = Math.round(Number(owner.area || 0) * 1.8 * 100) / 100
+      $('#bm-amount').val(ref.toFixed(2)).trigger('focus')
+    })
+    $('#bm-period').on('change', function () {
+      var end = monthEnd($(this).val())
+      if (end) $('#bm-due').val(end)
+    })
+    $('#bm-save').on('click', function () {
+      var ownerId = Number($('#bm-owner').val() || 0)
+      var feeType = $('#bm-type').val() || ''
+      var period = $('#bm-period').val() || ''
+      var amountRaw = $.trim($('#bm-amount').val() || '')
+      var dueDate = $('#bm-due').val() || ''
+      var remark = $.trim($('#bm-remark').val() || '')
+      if (!ownerId) { toast('请选择业主', 'warning'); $('#bm-owner').trigger('focus'); return }
+      if (!feeType) { toast('请选择费用类型', 'warning'); return }
+      if (!/^\d{4}-\d{2}$/.test(period)) { toast('请选择账期（yyyy-MM）', 'warning'); $('#bm-period').trigger('focus'); return }
+      var amount = Number(amountRaw)
+      if (!amountRaw || isNaN(amount) || amount <= 0) { toast('请输入大于 0 的应缴金额', 'warning'); $('#bm-amount').trigger('focus'); return }
+      if (!dueDate) { toast('请选择应缴日', 'warning'); $('#bm-due').trigger('focus'); return }
+      var payload = { ownerId: ownerId, feeType: feeType, period: period, amount: amount, dueDate: dueDate, remark: remark }
+      withBusy($(this), function () {
+        return api.save(payload).then(function (bill) {
+          toast('账单已新增' + (bill && bill.billNo ? '：' + bill.billNo : ''), 'success')
+          hideModal('billModal')
+          loadOverview()
+          loadList()
+        })
+      }, '保存中…')
+    })
+
+    // ==================== 收款 ====================
+    function openPayModal(b) {
+      var overdue = !!b.overdue
+      $('#pay-id').val(b.id)
+      $('#pay-info').html(
+        '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">' +
+          '<div class="fw-bold fs-6">' + esc(b.ownerName || '-') + ' · ' + esc(b.building || '') + ' ' + esc(b.room || '') + '</div>' +
+          (overdue ? '<span class="badge bg-danger">已逾期</span>' : '') +
+        '</div>' +
+        '<div class="small text-secondary mt-1">账单号 ' + esc(b.billNo || '-') + ' · ' + esc(b.feeType || '-') + ' · 账期 ' + esc(b.period || '-') + '</div>' +
+        '<div class="d-flex align-items-baseline gap-2 mt-2">' +
+          '<span class="small text-secondary">应缴金额</span>' +
+          '<span class="fs-3 fw-bold text-success bill-money">' + money(b.amount) + '</span>' +
+        '</div>' +
+        '<div class="small text-secondary mt-1">应缴日 ' + esc(b.dueDate || '-') + (b.remark ? ' · 备注：' + esc(b.remark) : '') + '</div>'
+      )
+      var defaultMethod = PAY_METHODS.indexOf('物业前台') >= 0 ? '物业前台' : PAY_METHODS[0]
+      $('#pay-method').html(PAY_METHODS.map(function (m) {
+        return '<option value="' + esc(m) + '">' + esc(m) + '</option>'
+      }).join(''))
+      if (defaultMethod) $('#pay-method').val(defaultMethod)
+      showModal('payModal')
+    }
+
+    $(document).on('click', '[data-bill-pay]', function () {
+      var b = findBill($(this).data('bill-pay'))
+      if (!b) { toast('账单数据已变化，请刷新后重试', 'warning'); return }
+      if (Number(b.status) === 1) { toast('该账单已缴清，请刷新列表', 'info'); loadList(); return }
+      openPayModal(b)
+    })
+
+    $('#pay-confirm').on('click', function () {
+      var id = Number($('#pay-id').val() || 0)
+      var method = $('#pay-method').val() || ''
+      if (!id) return
+      withBusy($(this), function () {
+        return api.pay({ id: id, method: method }).then(function (res) {
+          toast((res && res.message) || '收款成功', 'success')
+          hideModal('payModal')
+          loadOverview()
+          loadList()
+        })
+      }, '收款中…')
+    })
+
+    // ==================== 生成账单 ====================
+    $('#btn-generate').on('click', function () {
+      $('#gen-period').val(nextMonth((state.overview && state.overview.currentPeriod) || currentMonth()))
+      $('#gen-type').val('物业费')
+      showModal('genModal')
+    })
+    $('#gen-confirm').on('click', function () {
+      var period = $('#gen-period').val() || ''
+      var feeType = $('#gen-type').val() || '物业费'
+      if (!/^\d{4}-\d{2}$/.test(period)) { toast('请选择账期（yyyy-MM）', 'warning'); $('#gen-period').trigger('focus'); return }
+      withBusy($(this), function () {
+        return api.generate({ period: period, feeType: feeType }).then(function (res) {
+          res = res || {}
+          var created = Number(res.created || 0)
+          var skipped = Number(res.skipped || 0)
+          if (created > 0) {
+            toast('已生成 ' + created + ' 张账单，跳过 ' + skipped + ' 张已有账单', 'success', 4000)
+          } else {
+            toast('该账期没有新增账单，已跳过 ' + skipped + ' 张已有账单', 'info', 4000)
+          }
+          hideModal('genModal')
+          loadOverview()
+          loadList()
+        })
+      }, '生成中…')
+    })
+
+    // ==================== 批量催缴 ====================
+    $('#btn-remind').on('click', function () {
+      var selected = selectedUnpaid()
+      state.remindPayload = selected.length ? { ids: selected.map(function (x) { return x.id }) } : {}
+      if (selected.length) {
+        var sum = selected.reduce(function (acc, x) { return acc + x.amount }, 0)
+        $('#remind-info').html(
+          '<div class="alert alert-warning border-0 mb-2"><i class="bi bi-megaphone me-1"></i>已选择 <b>' + selected.length + '</b> 笔未缴账单，合计 <b class="bill-money">' + money(sum) + '</b>。</div>' +
+          '<div class="small text-secondary">确认后将通过站内消息向对应业主发送催缴提醒，发送后将刷新统计与列表。</div>'
+        )
+      } else {
+        var d = state.overview || {}
+        var known = d.unpaidCount !== undefined
+        $('#remind-info').html(
+          '<div class="alert alert-warning border-0 mb-2"><i class="bi bi-megaphone me-1"></i>未勾选账单，将向<b>全部待缴账单</b>的业主发送催缴提醒' +
+            (known ? '：共 <b>' + Number(d.unpaidCount || 0) + '</b> 笔，合计 <b class="bill-money">' + money(d.unpaidAmount) + '</b>' : '') +
+          '。</div>' +
+          '<div class="small text-secondary">如只想提醒部分账单，请关闭弹窗后在列表中勾选未缴账单，再点击“批量催缴”。</div>'
+        )
+      }
+      showModal('remindModal')
+    })
+    $('#remind-confirm').on('click', function () {
+      withBusy($(this), function () {
+        return api.remind(state.remindPayload || {}).then(function (res) {
+          res = res || {}
+          var count = Number(res.count || 0)
+          if (count > 0) {
+            toast('已发送 ' + count + ' 条催缴提醒，合计 ' + money(res.amount || 0), 'success', 5000)
+          } else {
+            toast('没有需要提醒的待缴账单', 'info')
+          }
+          hideModal('remindModal')
+          loadOverview()
+          loadList()
+        })
+      }, '发送中…')
+    })
+
+    // ==================== 重试 / 启动 ====================
+    $(document).on('click', '[data-retry]', function () {
+      var key = String($(this).data('retry') || '')
+      if (key === 'overview') { loadOverview(); return }
+      if (key === 'list') { loadList(); return }
+      loadOverview()
+      loadList()
+    })
+
+    loadOverview()
+    loadList()
+  })
+  </script>
+</body>
+</html>

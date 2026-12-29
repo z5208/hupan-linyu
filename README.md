@@ -535,3 +535,46 @@ node scripts/build.mjs        # 编译 + 打包 WAR
 | 浏览器模态框 | 16 / 16 |
 
 > 数据升级：`node scripts/init-db.mjs`（重建结构+数据）或已有库执行 `sql/upgrade_v6.sql` 后 `node scripts/reset-db.mjs`。截图：`tools/v8-patrol-shifts.png`、`tools/v8-workbench-patrol.png`、`tools/v8-workbench-patrol-panel.png`。
+
+---
+
+## v9 功能升级（小区综合治理 · 从报修后勤到社区治理）
+
+在 v8 后勤平台（35 栋 / 60 户业主 / 80 张工单）基础上，以「管理整个小区」的视角新增 **小区总览 / 楼栋档案、物业收费、装修备案、业主议事投票** 4 个治理业务域、7 个页面；数据库 42 → **49 张表**，Java 源文件 100 → **111 个**，新增 4 组 24 个接口。
+
+### 新增模块与页面
+
+| 模块 | 入口 / 页面 | 能力 |
+| --- | --- | --- |
+| 小区总览 / 楼栋档案 | 运营总览 → `admin/community.html` | 12 张 KPI（楼栋 35 / 规划 3792 户 / 业主 60 户 / 车辆 22 / 员工 19 / 收费率 68% / 工单及时率 / 满意度 / 设备完好率 / 消防正常率 / 巡检完成率 / 投票参与率 92%）+ 8 个治理待办直达 + **35 栋楼栋卡片**（A区 12 / B区 12 / C区 11、搜索、排序）+ 楼栋详情弹窗（业主、近期工单、设备、消防、电梯、巡检） |
+| 物业收费 | 社区治理 → `admin/billing.html` | 6 张统计卡（本期应收、累计已收、欠费、逾期、收缴率、账单数）；账期 / 费用类型 / 楼栋 / 状态 / 关键字筛选 + 分页；新增账单、按面积自动生成整期物业费、前台收款、勾选批量催缴（站内消息）、费用构成 |
+| 我的账单 | 我的社区 → `owner/billing.html` | 本人账单 4 张统计卡 + 收费标准 + 状态页签；未缴 / 逾期账单选微信 / 支付宝 / 银行卡缴费（仅本人，已缴 409） |
+| 装修备案 | 社区治理 → `admin/renovation.html` | 6 张统计卡、状态 / 楼栋 / 关键字筛选；新增备案（选业主自动带电话）、通过 / 驳回（驳回说明必填）、完工验收、删除；逾期红标 |
+| 我的装修 | 我的社区 → `owner/renovation.html` | 业主身份卡 + 6 张本人统计卡 + 备案卡片（审核 / 验收说明）；提交装修备案弹窗 |
+| 业主议事 | 社区治理 → `admin/votes.html` | 4 张统计卡；议题卡片 + 各选项票数 / 百分比进度条；发起议题（动态选项）、结束投票、删除；状态 / 关键字筛选 |
+| 业主投票 | 我的社区 → `owner/votes.html` | 4 个议题卡片：进行中未投 → 单选提交（一人一票，重复 409）；已投 / 已结束 → 结果条高亮“我的选择”；未开始 → 温馨提示 |
+
+菜单新增 `社区治理`（物业收费 / 装修备案 / 业主议事）与 `我的社区`（我的账单 / 我的装修 / 业主投票）两个分组，`小区总览` 位于运营总览首项。
+
+### 数据规模（v9 种子）
+
+- 新表 7 张：`building` **35 栋**（3792 户、93 单元、714 层）、`fee_standard` 5 条、`fee_bill` **223 张**（应收 39626.60 元 / 已收 26845.24 元 / 待缴 79 张 / 逾期 17 张 3477.78 元 / 收缴率 68%）、`renovation` **12 条**（3 待审核 / 5 施工中 / 2 已完工 / 2 已驳回，逾期 1 条）、`vote` 4 个议题、`vote_option` 15 个选项、`vote_ballot` **104 票**（参与率 92%）。
+- 账期 2026-10 ~ 2026-12；owner1 在议题 1/2 未投票可直接演示投票（议题 3 已投、议题 4 未开始），owner1 名下 4 张账单（3 已缴 / 1 待缴 173.70 元）。
+- 维度口径：逾期 = `status=0 AND due_date < CURDATE()`；收费率 = 已收 / 应收 × 100；投票参与率 = 投过票的业主去重数 / 60 × 100；装修逾期 = 施工中且 `end_date < CURDATE()`。
+- 增量脚本：`sql/upgrade_v9.sql`（幂等建 7 表）、`sql/v9_data.sql`（v9 种子，已并入 `sql/schema.sql` / `sql/data.sql`）。全新安装 `node scripts/init-db.mjs`；已有库执行 `sql/upgrade_v9.sql` 后导入 `sql/v9_data.sql`。
+
+### v9 测试
+
+| 测试 | 结果 |
+| --- | --- |
+| Java 编译（`node scripts/compile.mjs`） | **111 个源文件** 通过 |
+| E2E（`node scripts/e2e-test.mjs`，新增 66 项 v9 断言） | **243 / 243** |
+| 页面渲染（`node scripts/page-smoke.mjs`，新增 7 页） | **39 / 39** |
+| 按钮交互（`node scripts/button-smoke.mjs`，新增 27 项） | **113 / 113** |
+| 真实浏览器 v9（`node tools/browser-v9-check.mjs`，桌面 + 390px） | **32 / 32** |
+| 真实浏览器 v5 回归（`node tools/browser-v5-check.mjs`） | 33 / 33 |
+| 浏览器模态框（`node tools/browser-modal-smoke.mjs`） | 16 / 16 |
+| 消息跳转（`node scripts/test-message-route.mjs`） | 7 / 7 |
+
+> v9 真实浏览器验收覆盖：小区总览 35 卡 / 12 统计卡 / 楼栋弹窗 / 390px 无横向溢出；物业收费筛选逾期 / 新增账单弹窗 60 户业主；装修备案 12 条 / 审核弹窗；议事 4 议题 / 发起议题弹窗；业主账单缴费弹窗；我的装修空态与 owner3 本人备案；业主投票 4 卡 / 2 个可投议题。截图：`tools/v9-community.png`、`v9-billing-admin.png`、`v9-renovation-admin.png`、`v9-votes-admin.png`、`v9-billing-owner.png`、`v9-renovation-owner.png`、`v9-votes-owner.png`。
+> v9 开发约定与模块分工见 `docs/v9-模块开发约定.md`。

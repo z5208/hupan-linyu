@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>小区总览 · 湖畔林语后勤管理平台</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="../assets/css/main.css?v=2cb10d-my8nb06e">
+  <style>
+    /* ================= 小区总览 / 楼栋档案（v9） ================= */
+    .cm-zone--a { --zone-rgb: 14, 116, 144; --zone-2: #22c1a3; }
+    .cm-zone--b { --zone-rgb: 67, 56, 202; --zone-2: #818cf8; }
+    .cm-zone--c { --zone-rgb: 194, 65, 12; --zone-2: #fb923c; }
+    .cm-zone--x { --zone-rgb: 71, 85, 105; --zone-2: #94a3b8; }
+
+    /* ---------- Hero ---------- */
+    .cm-hero { position: relative; overflow: hidden; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 18px; padding: 26px 28px; margin-bottom: 18px; border-radius: 20px; color: #fff;
+      background: radial-gradient(circle at 88% 8%, rgba(125,211,252,.36), transparent 36%), radial-gradient(circle at 70% 105%, rgba(34,193,163,.45), transparent 44%), linear-gradient(120deg, #0b3b5a 0%, #0e7490 55%, #0f8e8c 100%);
+      box-shadow: 0 16px 38px rgba(8,58,86,.22); }
+    .cm-hero::before { content: ''; position: absolute; right: -70px; top: -110px; width: 300px; height: 300px; border-radius: 50%; border: 36px solid rgba(255,255,255,.06); pointer-events: none; }
+    .cm-hero::after { content: ''; position: absolute; right: 150px; bottom: -130px; width: 230px; height: 230px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.10), transparent 68%); pointer-events: none; }
+    .cm-hero-main, .cm-hero-side { position: relative; z-index: 1; }
+    .cm-hero-eyebrow { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .6px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18); color: #d9f3fb; }
+    .cm-hero h1 { margin: 12px 0 8px; font-size: 30px; font-weight: 800; letter-spacing: .5px; line-height: 1.25; }
+    .cm-hero h1 .cm-hero-slash { margin: 0 6px; font-weight: 400; opacity: .55; }
+    .cm-hero h1 .cm-hero-title-part { font-size: .7em; font-weight: 500; opacity: .92; }
+    .cm-hero-sub { margin: 0; max-width: 780px; color: #d7f1f5; font-size: 14px; line-height: 1.7; }
+    .cm-hero-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .cm-hero-tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; color: #e0f7fb; background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.15); }
+    .cm-hero-tag b { font-weight: 700; color: #fff; }
+    .cm-hero-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .cm-hero-updated { font-size: 12px; color: rgba(226,246,250,.82); white-space: nowrap; }
+    .cm-hero-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 6px 16px; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.16); color: #fff; font-weight: 600; }
+    .cm-hero-btn:hover { background: #fff; color: #0e7490; border-color: #fff; }
+    .cm-hero-btn:disabled { opacity: .7; color: #fff; background: rgba(255,255,255,.16); }
+    .cm-hero-btn .bi-arrow-clockwise.cm-spin { display: inline-block; animation: cm-spin .8s linear infinite; }
+    @keyframes cm-spin { to { transform: rotate(360deg); } }
+
+    /* ---------- 通用状态 ---------- */
+    .cm-loading { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 28px 12px; color: #64748b; font-size: 13px; }
+    .cm-span-all { grid-column: 1 / -1; }
+    .cm-inline-error { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid #fecaca; background: #fef2f2; border-radius: 12px; color: #991b1b; font-size: 13px; text-align: left; }
+    .cm-inline-error > i { font-size: 22px; flex: none; }
+    .cm-inline-error .btn { flex: none; }
+    .cm-muted { color: #94a3b8; }
+
+    /* ---------- 治理待办 ---------- */
+    .cm-todo-card { background: linear-gradient(140deg, #ffffff 0%, #fbfdff 58%, #f2fbfb 100%); }
+    .cm-todo-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+    .cm-soft-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: #0e7490; background: #e6f7f5; border: 1px solid #b8ebe3; white-space: nowrap; }
+    .cm-todo-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .cm-todo { --tone-rgb: 14,116,144; position: relative; display: flex; align-items: center; gap: 11px; padding: 13px; border-radius: 14px; text-decoration: none; color: inherit; background: linear-gradient(150deg, #ffffff, rgba(var(--tone-rgb), .045)); border: 1px solid rgba(var(--tone-rgb), .18); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; min-width: 0; }
+    .cm-todo:hover { transform: translateY(-2px); color: inherit; border-color: rgba(var(--tone-rgb), .45); box-shadow: 0 10px 22px rgba(var(--tone-rgb), .14); }
+    .cm-todo:focus-visible, .cm-bcard:focus-visible, .cm-zone-tab:focus-visible { outline: 3px solid rgba(14,116,144,.4); outline-offset: 2px; }
+    .cm-tone-orange { --tone-rgb: 217,119,6; }
+    .cm-tone-red { --tone-rgb: 220,38,38; }
+    .cm-tone-purple { --tone-rgb: 124,58,237; }
+    .cm-tone-cyan { --tone-rgb: 14,116,144; }
+    .cm-tone-blue { --tone-rgb: 2,132,199; }
+    .cm-tone-slate { --tone-rgb: 71,85,105; }
+    .cm-todo.is-clear { --tone-rgb: 22,163,74; }
+    .cm-todo-ico { flex: none; width: 36px; height: 36px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; color: #fff; background: linear-gradient(135deg, rgb(var(--tone-rgb)), rgba(var(--tone-rgb), .72)); box-shadow: 0 6px 14px rgba(var(--tone-rgb), .24); }
+    .cm-todo-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+    .cm-todo-label { font-size: 13.5px; font-weight: 700; color: #0f172a; line-height: 1.3; }
+    .cm-todo-extra { font-size: 11.5px; color: #7b8aa0; line-height: 1.45; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .cm-todo-count { flex: none; font-size: 22px; font-weight: 800; color: rgb(var(--tone-rgb)); line-height: 1; font-variant-numeric: tabular-nums; }
+    .cm-todo-arrow { flex: none; font-size: 12px; color: rgba(var(--tone-rgb), .55); }
+    @media (max-width: 1199.98px) { .cm-todo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 575.98px) {
+      .cm-todo-grid { grid-template-columns: 1fr; }
+      /* 手机端（布局收起为图标侧栏后内容更窄）：KPI 改单列，避免数值换行 */
+      #cm-stats > [class*="col"] { flex: 0 0 100%; max-width: 100%; }
+    }
+
+    /* ---------- 楼栋档案网格 ---------- */
+    .cm-buildings-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+    .cm-count-pill { display: inline-flex; align-items: center; padding: 1px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: #e6f7f5; color: #0e7490; white-space: nowrap; }
+    .cm-count-pill--light { background: #f1f5f9; color: #475569; }
+    .cm-zone-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .cm-zone-tab { --zone-rgb: 14,116,144; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: 1px solid #e2e8f0; background: #fff; color: #475569; font-size: 12.5px; font-weight: 600; transition: all .15s ease; }
+    .cm-zone-tab em { font-style: normal; font-weight: 700; color: #94a3b8; font-size: 11.5px; }
+    .cm-zone-tab:hover { border-color: rgba(var(--zone-rgb), .35); color: #0f172a; }
+    .cm-zone-tab.active { --zone-rgb: 14,116,144; background: linear-gradient(135deg, #0e7490, #22c1a3); border-color: transparent; color: #fff; box-shadow: 0 6px 14px rgba(14,116,144,.22); }
+    .cm-zone-tab.active em { color: rgba(255,255,255,.85); }
+    .cm-zdot { width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--zone-rgb)); display: inline-block; }
+    .cm-zone-tab.active .cm-zdot { background: #fff; }
+    .cm-grid-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .cm-search { position: relative; flex: 1 1 260px; max-width: 380px; }
+    .cm-search > i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 12.5px; color: #94a3b8; pointer-events: none; }
+    .cm-search .form-control { padding-left: 29px; }
+    .cm-grid-toolbar .form-select { width: auto; max-width: 190px; }
+    .cm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 14px; }
+    .cm-skel { height: 208px; border-radius: 16px; background: linear-gradient(90deg, #eef2f7 25%, #f8fafc 37%, #eef2f7 63%); background-size: 400% 100%; animation: cm-shimmer 1.3s ease infinite; }
+    @keyframes cm-shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+    .cm-empty-wrap { grid-column: 1 / -1; }
+
+    .cm-bcard { --zone-rgb: 14,116,144; --zone-2: #22c1a3; position: relative; display: flex; flex-direction: column; align-items: stretch; width: 100%; text-align: left; padding: 15px 15px 13px; border-radius: 16px; border: 1px solid #e6edf5; background: linear-gradient(180deg, rgba(var(--zone-rgb), .06) 0%, #ffffff 42%); color: #0f172a; cursor: pointer; transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; overflow: hidden; font-family: inherit; }
+    .cm-bcard::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(180deg, rgb(var(--zone-rgb)), var(--zone-2)); }
+    .cm-bcard:hover { transform: translateY(-4px); border-color: rgba(var(--zone-rgb), .42); box-shadow: 0 14px 30px rgba(var(--zone-rgb), .16); }
+    .cm-bcard-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .cm-bcode { font-size: 23px; font-weight: 800; letter-spacing: .4px; line-height: 1.1; color: #0f172a; }
+    .cm-zone-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: rgb(var(--zone-rgb)); background: rgba(var(--zone-rgb), .11); border: 1px solid rgba(var(--zone-rgb), .22); white-space: nowrap; }
+    .cm-bcard-name { margin-top: 3px; font-size: 14px; font-weight: 700; color: #334155; }
+    .cm-bcard-spec { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: #64748b; }
+    .cm-bcard-spec i { color: rgb(var(--zone-rgb)); font-size: 12px; }
+    .cm-bcard-worker { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cm-bcard-worker i { color: #94a3b8; }
+    .cm-bcard-worker b { color: #334155; font-weight: 600; }
+    .cm-bcard-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 11px; padding: 8px 4px; border-radius: 10px; background: rgba(var(--zone-rgb), .055); }
+    .cm-bstat { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
+    .cm-bstat b { font-size: 15px; font-weight: 800; color: #0f172a; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .cm-bstat em { font-style: normal; font-size: 10.5px; color: #7b8aa0; line-height: 1.3; white-space: nowrap; }
+    .cm-bstat.is-warn b { color: #c2410c; }
+    .cm-bcard-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 9px; border-top: 1px dashed #e6edf5; font-size: 11.5px; color: #7b8aa0; }
+    .cm-bcard-foot .cm-foot-info { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+    .cm-bcard-go { display: inline-flex; align-items: center; gap: 3px; flex: none; color: rgb(var(--zone-rgb)); font-weight: 700; }
+    .cm-bcard-go .bi { transition: transform .18s ease; }
+    .cm-bcard:hover .cm-bcard-go .bi { transform: translateX(2px); }
+
+    /* ---------- 楼栋详情弹窗 ---------- */
+    .cm-modal { --zone-rgb: 14,116,144; --zone-2: #22c1a3; border: 0; border-radius: 18px; overflow: hidden; box-shadow: 0 28px 70px rgba(15,23,42,.28); }
+    .cm-modal-head { align-items: flex-start; padding: 18px 22px 16px; border-bottom: 0; color: #fff; background: radial-gradient(circle at 88% 0%, rgba(255,255,255,.22), transparent 34%), linear-gradient(120deg, rgb(var(--zone-rgb)) 0%, var(--zone-2) 100%); }
+    .cm-modal-head .btn-close { filter: invert(1) grayscale(1) brightness(1.9); opacity: .85; margin: 2px 0 0 auto; flex: none; }
+    .cm-modal-head .btn-close:hover { opacity: 1; }
+    .cm-modal-head .modal-title { color: #fff; font-weight: 800; font-size: 21px; margin: 5px 0 7px; }
+    .cm-modal-eyebrow { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; letter-spacing: .5px; color: rgba(255,255,255,.8); font-weight: 600; }
+    .cm-modal-badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .cm-modal-badges .cm-hero-zone-badge { background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.28); color: #fff; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+    .cm-status-badge { padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+    .cm-status-ok { background: #dcfce7; color: #166534; }
+    .cm-status-off { background: #e2e8f0; color: #475569; }
+    .cm-meta-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; color: rgba(255,255,255,.9); background: rgba(0,0,0,.12); }
+    .cm-modal-body { padding: 16px 20px 14px; background: #f8fafc; }
+    .cm-modal-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 20px; background: #fff; border-top: 1px solid #eef2f7; }
+    .cm-modal-links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .cm-panel { border: 1px solid #e9eef5; border-radius: 14px; padding: 13px; background: #fff; height: 100%; }
+    .cm-panel-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13.5px; font-weight: 700; color: #0f172a; margin-bottom: 10px; }
+    .cm-panel-title .cm-panel-extra { margin-left: auto; font-weight: 500; font-size: 11.5px; color: #94a3b8; }
+    .cm-panel-title a { font-size: 11.5px; font-weight: 600; text-decoration: none; margin-left: auto; }
+    .cm-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .cm-fact { padding: 9px 11px; border-radius: 10px; background: #f8fafc; border: 1px solid #f1f5f9; min-width: 0; }
+    .cm-fact-label { font-size: 11px; color: #7b8aa0; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+    .cm-fact-label i { font-size: 11px; color: #94a3b8; }
+    .cm-fact-value { margin-top: 3px; font-size: 13.5px; font-weight: 700; color: #0f172a; word-break: break-word; }
+    .cm-person { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; padding: 9px 10px; border-radius: 12px; background: #f8fafc; border: 1px solid #f1f5f9; }
+    .cm-person + .cm-person { margin-top: 8px; }
+    .cm-person-avatar { flex: none; width: 36px; height: 36px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #0e7490, #22c1a3); }
+    .cm-person-avatar--worker { background: linear-gradient(135deg, #b45309, #f59e0b); }
+    .cm-person-info { min-width: 0; flex: 1; }
+    .cm-person-role { font-size: 10.5px; color: #94a3b8; }
+    .cm-person-name { font-size: 13.5px; font-weight: 700; color: #0f172a; margin-top: 1px; }
+    .cm-phone { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #0e7490; text-decoration: none; white-space: nowrap; }
+    .cm-phone:hover { text-decoration: underline; color: #0b5d74; }
+    .cm-phone--static { color: #7b8aa0; font-weight: 500; }
+    .cm-remark { margin-top: 9px; padding: 8px 10px; font-size: 12px; color: #7b8aa0; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; line-height: 1.6; }
+    .cm-bm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 8px; margin: 12px 0; }
+    .cm-bm-stat { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 12px; background: #fff; border: 1px solid #e9eef5; min-width: 0; }
+    .cm-bm-stat > i { font-size: 16px; color: #0e7490; flex: none; }
+    .cm-bm-stat b { display: block; font-size: 17px; font-weight: 800; line-height: 1.15; color: #0f172a; font-variant-numeric: tabular-nums; }
+    .cm-bm-stat span { display: block; font-size: 10.5px; color: #7b8aa0; white-space: nowrap; }
+    .cm-table-scroll { max-height: 268px; overflow-y: auto; overflow-x: auto; border: 1px solid #eef2f7; border-radius: 10px; }
+    .cm-mini-table { margin-bottom: 0; }
+    .cm-mini-table thead th { position: sticky; top: 0; z-index: 1; padding: 7px 9px; font-size: 11px; font-weight: 600; color: #64748b; background: #f8fafc; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+    .cm-mini-table tbody td { padding: 7px 9px; font-size: 12px; vertical-align: middle; border-color: #f1f5f9; color: #334155; }
+    .cm-mini-table tbody tr:last-child td { border-bottom: 0; }
+    .cm-order-link { font-weight: 600; color: #0e7490; text-decoration: none; white-space: nowrap; }
+    .cm-order-link:hover { text-decoration: underline; }
+    .cm-eq-list { display: flex; flex-direction: column; gap: 7px; max-height: 268px; overflow-y: auto; padding-right: 2px; }
+    .cm-eq-item { display: flex; align-items: flex-start; gap: 8px; padding: 8px 9px; border-radius: 10px; background: #f8fafc; border: 1px solid #f1f5f9; }
+    .cm-eq-ico { flex: none; width: 30px; height: 30px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; color: #0e7490; background: #e6f7f5; }
+    .cm-eq-info { min-width: 0; flex: 1; }
+    .cm-eq-name { font-size: 12.5px; font-weight: 600; color: #0f172a; line-height: 1.35; word-break: break-word; }
+    .cm-eq-meta { font-size: 10.5px; color: #94a3b8; margin-top: 1px; }
+    .cm-eq-item .badge { font-size: 10.5px; font-weight: 600; flex: none; }
+    .cm-modal-body .hl-empty { padding: 22px 0; }
+
+    @media (max-width: 767.98px) {
+      .cm-hero { padding: 20px 18px; border-radius: 16px; }
+      .cm-hero h1 { font-size: 24px; }
+      .cm-hero-side { align-items: flex-start; }
+      .cm-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+      .cm-modal-head { padding: 15px 16px 13px; }
+      .cm-modal-head .modal-title { font-size: 18px; }
+      .cm-modal-body { padding: 12px 12px 10px; }
+      .cm-modal-foot { padding: 10px 12px; }
+      .cm-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cm-bm-stats { grid-template-columns: repeat(auto-fit, minmax(94px, 1fr)); }
+    }
+  </style>
+</head>
+<body data-roles="logistics,sysadmin" data-title="小区总览">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="hl-sidebar"></aside>
+    <div class="admin-main">
+      <header class="admin-topbar" id="hl-topbar"></header>
+      <main class="admin-content">
+
+        <!-- ===== Hero ===== -->
+        <section class="cm-hero" aria-labelledby="cm-hero-title">
+          <div class="cm-hero-main">
+            <div class="cm-hero-eyebrow"><i class="bi bi-buildings"></i> 社区治理 · 一楼一档</div>
+            <h1 id="cm-hero-title"><span id="cm-hero-name">湖畔林语小区</span><span class="cm-hero-slash">/</span><span class="cm-hero-title-part">小区总览</span></h1>
+            <p class="cm-hero-sub" id="cm-hero-sub">35 栋 · A/B/C 三区 · 3792 户 · 已建档业主 60 户 · 物业服务人员 19 名</p>
+            <div class="cm-hero-tags" id="cm-hero-tags" aria-label="分区概览"></div>
+          </div>
+          <div class="cm-hero-side">
+            <div class="cm-hero-updated" id="cm-updated"><i class="bi bi-clock-history me-1"></i>正在加载数据…</div>
+            <button type="button" class="btn btn-sm cm-hero-btn" id="btn-cm-refresh"><i class="bi bi-arrow-clockwise"></i> 刷新数据</button>
+          </div>
+        </section>
+
+        <!-- ===== 统计卡 ===== -->
+        <div class="row g-3 mb-3" id="cm-stats" aria-live="polite">
+          <div class="col-12 cm-loading"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>正在加载小区数据…</div>
+        </div>
+
+        <!-- ===== 治理待办 ===== -->
+        <section class="hl-card cm-todo-card" aria-labelledby="cm-todo-title">
+          <div class="cm-todo-head">
+            <div>
+              <div class="hl-card-title mb-1" id="cm-todo-title"><i class="bi bi-lightning-charge-fill text-warning"></i>治理待办 / 一键直达</div>
+              <div class="small text-secondary">汇总待审核装修、逾期账单、进行中投票、待处理工单等事项，点击卡片直达对应业务页面</div>
+            </div>
+            <span class="cm-soft-badge"><i class="bi bi-arrow-up-right"></i> 点击直达</span>
+          </div>
+          <div class="cm-todo-grid" id="cm-todo" aria-live="polite">
+            <div class="cm-loading"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>正在汇总治理待办…</div>
+          </div>
+        </section>
+
+        <!-- ===== 楼栋档案 ===== -->
+        <section class="hl-card" aria-labelledby="cm-buildings-title">
+          <div class="cm-buildings-head">
+            <div>
+              <div class="hl-card-title mb-1" id="cm-buildings-title">
+                <i class="bi bi-buildings text-primary"></i>楼栋档案
+                <span class="cm-count-pill" id="cm-building-count-pill">35 栋</span>
+                <span class="small text-secondary fw-normal">一栋一档 · 点击楼栋卡片查看详情</span>
+              </div>
+              <div class="small text-secondary">展示单元 / 楼层 / 户数、责任维修人员与业主、工单、设备汇总；支持按分区筛选与关键词搜索</div>
+            </div>
+            <div class="cm-zone-tabs" id="cm-zone-tabs" role="tablist" aria-label="按分区筛选楼栋"></div>
+          </div>
+          <div class="cm-grid-toolbar">
+            <div class="cm-search">
+              <i class="bi bi-search" aria-hidden="true"></i>
+              <input type="search" class="form-control form-control-sm" id="cm-building-search" placeholder="搜索楼栋编号 / 名称 / 责任维修人员" autocomplete="off" aria-label="搜索楼栋">
+            </div>
+            <select class="form-select form-select-sm" id="cm-building-sort" aria-label="楼栋排序">
+              <option value="code">按楼栋编号排序</option>
+              <option value="households">按规划户数（多 → 少）</option>
+              <option value="ownerCount">按业主数（多 → 少）</option>
+              <option value="orderCount">按工单数（多 → 少）</option>
+            </select>
+            <span class="small text-secondary ms-auto" id="cm-grid-count">加载中…</span>
+          </div>
+          <div id="building-grid" class="cm-grid" aria-live="polite">
+            <div class="cm-skel" aria-hidden="true"></div>
+            <div class="cm-skel" aria-hidden="true"></div>
+            <div class="cm-skel" aria-hidden="true"></div>
+            <div class="cm-skel" aria-hidden="true"></div>
+            <div class="cm-skel" aria-hidden="true"></div>
+            <div class="cm-skel" aria-hidden="true"></div>
+            <div class="cm-skel" aria-hidden="true"></div>
+            <div class="cm-skel" aria-hidden="true"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ===== 楼栋详情弹窗（body 直接子元素） ===== -->
+  <div class="modal fade" id="buildingModal" tabindex="-1" aria-labelledby="buildingModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content cm-modal" id="cm-modal-content">
+        <div class="modal-header cm-modal-head">
+          <div class="cm-modal-headtext">
+            <div class="cm-modal-eyebrow" id="bm-eyebrow"><i class="bi bi-buildings"></i> 楼栋档案</div>
+            <h2 class="modal-title h4" id="buildingModalLabel">楼栋档案</h2>
+            <div class="cm-modal-badges" id="bm-badges"></div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body cm-modal-body" id="bm-body">
+          <div class="cm-loading"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>正在加载楼栋档案…</div>
+        </div>
+        <div class="modal-footer cm-modal-foot">
+          <div class="cm-modal-links">
+            <a class="btn btn-sm btn-outline-secondary" href="owners.html"><i class="bi bi-people me-1"></i>业主档案</a>
+            <a class="btn btn-sm btn-outline-secondary" href="orders.html"><i class="bi bi-tools me-1"></i>报修工单</a>
+            <a class="btn btn-sm btn-outline-secondary" href="equipment.html"><i class="bi bi-cpu me-1"></i>设备台账</a>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" data-bs-dismiss="modal">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/vendor/jquery/jquery.min.js"></script>
+  <script src="../assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/app.bundle.js?v=2cb10d-my8nb06e"></script>
+  <script src="../assets/js/guard.js?v=2cb10d-my8nb06e"></script>
+  <script src="../assets/js/layout-admin.js?v=2cb10d-my8nb06e"></script>
+  <script>
+  $(function () {
+    'use strict'
+    var C = window.HL.C, esc = window.HL.escapeHtml, fmt = window.HL.fmt, D = window.HL.DICT || {}
+    var api = window.HL.api.community
+    var toast = window.HL.toast
+
+    var state = {
+      overview: null,
+      buildings: null,
+      zone: 'all',
+      keyword: '',
+      sort: 'code',
+      overviewSeq: 0,
+      buildingsSeq: 0,
+      modalSeq: 0,
+      refreshing: false
+    }
+
+    // ==================== 工具 ====================
+    function n(v) { var x = Number(v); return isFinite(x) ? x : 0 }
+    function pad2(v) { return v < 10 ? '0' + v : '' + v }
+    function fmtInt(v) {
+      var x = Math.round(n(v))
+      return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+    }
+    function fmtMoney(v) {
+      var x = Math.round(n(v) * 100) / 100
+      var neg = x < 0
+      var parts = Math.abs(x).toFixed(2).split('.')
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+      return (neg ? '-¥' : '¥') + parts.join('.')
+    }
+    function errMsg(err) { return (err && err.message) ? err.message : '网络异常，请稍后重试' }
+    function initial(name) {
+      var s = String(name == null ? '' : name).replace(/^\s+|\s+$/g, '')
+      return s ? esc(s.slice(0, 1)) : '?'
+    }
+    function telHref(phone) { return 'tel:' + String(phone == null ? '' : phone).replace(/[^0-9+\-]/g, '') }
+
+    function zoneKey(zone) {
+      var z = String(zone == null ? '' : zone)
+      if (z.indexOf('A') === 0) return 'a'
+      if (z.indexOf('B') === 0) return 'b'
+      if (z.indexOf('C') === 0) return 'c'
+      return 'x'
+    }
+    function zoneClass(zone) { return 'cm-zone--' + zoneKey(zone) }
+    function zoneSummary(list) {
+      var order = ['A区', 'B区', 'C区']
+      var map = {}
+      ;(list || []).forEach(function (b) {
+        var z = b.zone || '未分区'
+        if (!map[z]) map[z] = { zone: z, count: 0, households: 0 }
+        map[z].count += 1
+        map[z].households += n(b.households)
+      })
+      var out = []
+      order.forEach(function (z) { if (map[z]) { out.push(map[z]); delete map[z] } })
+      Object.keys(map).forEach(function (z) { out.push(map[z]) })
+      return out
+    }
+    function codeNum(code) {
+      var m = /(\d+)/.exec(String(code == null ? '' : code))
+      return m ? Number(m[1]) : 0
+    }
+    function findBuilding(code) {
+      var list = state.buildings || []
+      for (var i = 0; i < list.length; i++) {
+        if (String(list[i].code) === String(code)) return list[i]
+      }
+      return null
+    }
+    function inlineError(title, message, retryKey, extraClass) {
+      return '<div class="cm-inline-error ' + (extraClass || '') + '">' +
+        '<i class="bi bi-exclamation-triangle"></i>' +
+        '<div class="flex-grow-1"><div class="fw-bold">' + esc(title) + '</div>' +
+        '<div class="small" style="opacity:.85">' + esc(message || '请稍后重试') + '</div></div>' +
+        (retryKey ? '<button type="button" class="btn btn-sm btn-outline-danger" data-cm-retry="' + esc(retryKey) + '"><i class="bi bi-arrow-clockwise me-1"></i>重新加载</button>' : '') +
+        '</div>'
+    }
+
+    // ==================== 总览：KPI / 待办 / Hero ====================
+    function kpiCard(title, value, icon, color, extra) {
+      return '<div class="col-6 col-md-4 col-xl-3">' +
+        C.statCard({ title: title, value: value, icon: icon, color: color, extra: extra || '' }) + '</div>'
+    }
+
+    function renderHeroSub(ov) {
+      var parts = [
+        n(ov.buildingTotal) + ' 栋',
+        'A/B/C 三区',
+        n(ov.householdTotal) + ' 户',
+        '已建档业主 ' + n(ov.ownerTotal) + ' 户',
+        '物业服务人员 ' + n(ov.staffTotal) + ' 名'
+      ]
+      $('#cm-hero-sub').text(parts.join(' · '))
+    }
+
+    function renderOverview() {
+      var ov = state.overview || {}
+      renderHeroSub(ov)
+      var satisfaction = n(ov.evalCount) > 0 ? n(ov.satisfaction).toFixed(1) : '—'
+      $('#cm-stats').html(
+        kpiCard('楼栋总数', esc(n(ov.buildingTotal)) + '<small> 栋</small>', 'bi-buildings', 'stat-card--cyan',
+          esc(n(ov.unitTotal)) + ' 个单元 · ' + esc(n(ov.floorTotal)) + ' 层') +
+        kpiCard('规划户数', esc(n(ov.householdTotal)) + '<small> 户</small>', 'bi-house-door', 'stat-card--orange',
+          '建筑面积 ' + esc(fmtInt(ov.areaTotal)) + ' ㎡') +
+        kpiCard('已建档业主', esc(n(ov.ownerTotal)) + '<small> 户</small>', 'bi-people', 'stat-card--green',
+          '家庭成员 ' + esc(n(ov.memberTotal)) + ' · 租户 ' + esc(n(ov.tenantCount))) +
+        kpiCard('登记车辆', esc(n(ov.vehicleTotal)) + '<small> 辆</small>', 'bi-car-front', 'stat-card--purple',
+          '月租 / 临停 / 访客车辆在册') +
+        kpiCard('物业服务人员', esc(n(ov.staffTotal)) + '<small> 名</small>', 'bi-person-badge', 'stat-card--slate',
+          '维修 ' + esc(n(ov.workerTotal)) + ' 名 · 其他 ' + esc(n(ov.staffOnlyTotal)) + ' 名') +
+        kpiCard('收费率', esc(n(ov.collectionRate)) + '<small>%</small>', 'bi-cash-coin', 'stat-card--green',
+          '已收 ' + esc(fmtMoney(ov.feePaid)) + ' · 应收 ' + esc(fmtMoney(ov.feeAmount))) +
+        kpiCard('工单及时率', esc(n(ov.onTimeRate)) + '<small>%</small>', 'bi-lightning-charge', 'stat-card--cyan',
+          '已完工 ' + esc(n(ov.ordersDone)) + ' 单 · 待处理 ' + esc(n(ov.ordersPending)) + ' 单') +
+        kpiCard('业主满意度', esc(satisfaction) + '<small> / 5</small>', 'bi-star', 'stat-card--orange',
+          '已评价 ' + esc(n(ov.evalCount)) + ' 条') +
+        kpiCard('设备完好率', esc(n(ov.equipmentGoodRate)) + '<small>%</small>', 'bi-cpu', 'stat-card--purple',
+          '正常 ' + esc(n(ov.equipmentGood)) + ' / ' + esc(n(ov.equipmentTotal)) + ' 台') +
+        kpiCard('消防正常率', esc(n(ov.fireOkRate)) + '<small>%</small>', 'bi-fire', 'stat-card--red',
+          '过期 ' + esc(n(ov.fireExpired)) + ' · 临期 ' + esc(n(ov.fireExpiring))) +
+        kpiCard('巡检完成率', esc(n(ov.inspectionRate)) + '<small>%</small>', 'bi-clipboard2-check', 'stat-card--cyan',
+          '本月已巡检 ' + esc(n(ov.inspectedPlansMonth)) + ' / ' + esc(n(ov.inspectionPlanTotal)) + ' 项') +
+        kpiCard('投票参与率', esc(n(ov.ownerVoteRate)) + '<small>%</small>', 'bi-ui-checks', 'stat-card--green',
+          '进行中 ' + esc(n(ov.voteOngoing)) + ' 项 · 累计 ' + esc(n(ov.ballotTotal)) + ' 票')
+      )
+      renderTodo(ov)
+      $('#cm-updated').html('<i class="bi bi-clock-history me-1"></i>数据更新于 ' + esc(fmt.datetime(new Date())))
+    }
+
+    function renderTodo(ov) {
+      var defs = [
+        { label: '待审核装修', icon: 'bi-brush', tone: 'orange', href: 'renovation.html', count: n(ov.renovationPending),
+          extra: '施工中 ' + n(ov.renovationDoing) + ' 项 · 逾期 ' + n(ov.renovationOverdue) + ' 项' },
+        { label: '逾期账单', icon: 'bi-receipt-cutoff', tone: 'red', href: 'billing.html', count: n(ov.feeOverdueCount),
+          extra: '逾期金额 ' + fmtMoney(ov.feeOverdueAmount) },
+        { label: '进行中投票', icon: 'bi-ui-checks', tone: 'purple', href: 'votes.html', count: n(ov.voteOngoing),
+          extra: '累计 ' + n(ov.ballotTotal) + ' 票 · 参与率 ' + n(ov.ownerVoteRate) + '%' },
+        { label: '待处理工单', icon: 'bi-tools', tone: 'cyan', href: 'orders.html', count: n(ov.ordersPending),
+          extra: '处理中 ' + n(ov.ordersProcessing) + ' 单 · 已完工 ' + n(ov.ordersDone) },
+        { label: '消防过期 / 临期', icon: 'bi-fire', tone: n(ov.fireExpired) > 0 ? 'red' : 'orange', href: 'fire.html', count: n(ov.fireExpired) + n(ov.fireExpiring),
+          extra: '过期 ' + n(ov.fireExpired) + ' 处 · 临期 ' + n(ov.fireExpiring) + ' 处' },
+        { label: '巡检超期', icon: 'bi-clipboard-x', tone: 'blue', href: 'inspection.html', count: n(ov.inspectionOverdue),
+          extra: '启用 ' + n(ov.inspectionPlanTotal) + ' 项 · 今日待巡 ' + n(ov.inspectionToday) + ' 项' },
+        { label: '待缴账单', icon: 'bi-cash-stack', tone: 'orange', href: 'billing.html', count: n(ov.feeUnpaidCount),
+          extra: '待缴金额 ' + fmtMoney(ov.feeUnpaid) },
+        { label: '设备维修中', icon: 'bi-cpu', tone: 'slate', href: 'equipment.html', count: n(ov.equipmentRepairing),
+          extra: '设备 ' + n(ov.equipmentTotal) + ' 台 · 完好率 ' + n(ov.equipmentGoodRate) + '%' }
+      ]
+      var html = defs.map(function (d) {
+        var clear = d.count <= 0
+        return '<a class="cm-todo ' + (clear ? 'is-clear' : 'cm-tone-' + d.tone) + '" href="' + d.href + '" title="' + esc(d.label) + ' · 点击直达">' +
+          '<span class="cm-todo-ico"><i class="bi ' + d.icon + '"></i></span>' +
+          '<span class="cm-todo-body"><span class="cm-todo-label">' + esc(d.label) + '</span>' +
+          '<span class="cm-todo-extra">' + esc(d.extra) + '</span></span>' +
+          '<span class="cm-todo-count">' + d.count + '</span>' +
+          '<i class="bi bi-chevron-right cm-todo-arrow"></i></a>'
+      }).join('')
+      $('#cm-todo').html(html)
+    }
+
+    function renderOverviewError(err) {
+      var msg = errMsg(err)
+      $('#cm-stats').html('<div class="col-12">' + inlineError('小区总览加载失败', msg, 'overview') + '</div>')
+      $('#cm-todo').html(inlineError('治理待办加载失败', msg, 'overview', 'cm-span-all'))
+      $('#cm-hero-sub').text('小区数据暂不可用，请点击「刷新数据」重试')
+      $('#cm-updated').html('<i class="bi bi-exclamation-triangle me-1"></i>数据加载失败')
+    }
+
+    function loadOverview() {
+      var seq = ++state.overviewSeq
+      if (!state.overview) {
+        $('#cm-stats').html('<div class="col-12 cm-loading"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>正在加载小区数据…</div>')
+        $('#cm-todo').html('<div class="cm-loading"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>正在汇总治理待办…</div>')
+      }
+      return api.overview().then(function (ov) {
+        if (seq !== state.overviewSeq) return
+        state.overview = ov || {}
+        renderOverview()
+      }).catch(function (err) {
+        if (seq !== state.overviewSeq) return
+        state.overview = null
+        renderOverviewError(err)
+        if (toast) toast('小区总览加载失败：' + errMsg(err), 'danger')
+      })
+    }
+
+    // ==================== 楼栋列表 ====================
+    function renderBuildingsLoading() {
+      var sk = ''
+      for (var i = 0; i < 8; i++) sk += '<div class="cm-skel" aria-hidden="true"></div>'
+      $('#building-grid').html(sk)
+      $('#cm-grid-count').text('加载中…')
+      $('#cm-building-count-pill').text('— 栋')
+    }
+
+    function renderZoneTabs() {
+      var list = state.buildings || []
+      if (!list.length) { $('#cm-zone-tabs').empty(); return }
+      var zones = zoneSummary(list)
+      var html = '<button type="button" role="tab" class="cm-zone-tab' + (state.zone === 'all' ? ' active' : '') +
+        '" data-zone="all" aria-selected="' + (state.zone === 'all') + '">全部 <em>' + list.length + '</em></button>'
+      zones.forEach(function (z) {
+        var active = state.zone === z.zone
+        html += '<button type="button" role="tab" class="cm-zone-tab ' + zoneClass(z.zone) + (active ? ' active' : '') +
+          '" data-zone="' + esc(z.zone) + '" aria-selected="' + active + '"><span class="cm-zdot"></span>' +
+          esc(z.zone) + ' <em>' + z.count + '</em></button>'
+      })
+      $('#cm-zone-tabs').html(html)
+    }
+
+    function renderHeroTags() {
+      var zones = zoneSummary(state.buildings || [])
+      $('#cm-hero-tags').html(zones.map(function (z) {
+        return '<span class="cm-hero-tag"><b>' + esc(z.zone) + '</b> ' + z.count + ' 栋 · ' + fmtInt(z.households) + ' 户</span>'
+      }).join(''))
+    }
+
+    function filteredBuildings() {
+      var list = (state.buildings || []).slice()
+      var kw = String(state.keyword || '').replace(/^\s+|\s+$/g, '').toLowerCase()
+      list = list.filter(function (b) {
+        if (state.zone !== 'all' && b.zone !== state.zone) return false
+        if (kw) {
+          var hay = [b.code, b.name, b.zone, b.workerName, b.gridManager].join(' ').toLowerCase()
+          if (hay.indexOf(kw) === -1) return false
+        }
+        return true
+      })
+      var sort = state.sort
+      list.sort(function (a, b) {
+        if (sort === 'households') return n(b.households) - n(a.households) || codeNum(a.code) - codeNum(b.code)
+        if (sort === 'ownerCount') return n(b.ownerCount) - n(a.ownerCount) || codeNum(a.code) - codeNum(b.code)
+        if (sort === 'orderCount') return n(b.orderCount) - n(a.orderCount) || codeNum(a.code) - codeNum(b.code)
+        return codeNum(a.code) - codeNum(b.code) || n(a.id) - n(b.id)
+      })
+      return list
+    }
+
+    function buildingCard(b) {
+      var z = b.zone || ''
+      var pending = n(b.ordersPending)
+      return '<button type="button" class="cm-bcard ' + zoneClass(z) + '" data-building="' + esc(b.code) + '" ' +
+        'title="点击查看 ' + esc(b.name || b.code) + ' 楼栋档案" aria-label="查看 ' + esc(b.code) + ' ' + esc(b.name || '') + ' 楼栋档案">' +
+        '<span class="cm-bcard-top"><span class="cm-bcode">' + esc(b.code) + '</span>' +
+        '<span class="cm-zone-badge">' + esc(z || '未分区') + '</span></span>' +
+        '<span class="cm-bcard-name">' + esc(b.name || '') + '</span>' +
+        '<span class="cm-bcard-spec"><i class="bi bi-grid-3x3-gap"></i>' + esc(n(b.units)) + ' 单元 · ' + esc(n(b.floors)) + ' 层 · ' + esc(n(b.households)) + ' 户</span>' +
+        '<span class="cm-bcard-worker"><i class="bi bi-person-wrench"></i>责任维修 <b>' + esc(b.workerName || '暂未指派') + '</b></span>' +
+        '<span class="cm-bcard-stats">' +
+          '<span class="cm-bstat"><b>' + esc(n(b.ownerCount)) + '</b><em>业主</em></span>' +
+          '<span class="cm-bstat"><b>' + esc(n(b.orderCount)) + '</b><em>工单</em></span>' +
+          '<span class="cm-bstat' + (pending > 0 ? ' is-warn' : '') + '"><b>' + esc(pending) + '</b><em>待处理</em></span>' +
+          '<span class="cm-bstat"><b>' + esc(n(b.equipmentCount)) + '</b><em>设备</em></span>' +
+        '</span>' +
+        '<span class="cm-bcard-foot">' +
+          '<span class="cm-foot-info"><i class="bi bi-arrow-down-up"></i>电梯 ' + esc(n(b.elevatorCount)) + ' 部 · 消防 ' + esc(n(b.fireCount)) + ' 处</span>' +
+          '<span class="cm-bcard-go">楼栋档案 <i class="bi bi-arrow-right"></i></span>' +
+        '</span>' +
+        '</button>'
+    }
+
+    function renderBuildings() {
+      var all = state.buildings || []
+      if (!all.length) {
+        $('#building-grid').html('<div class="cm-empty-wrap">' + C.empty('暂无楼栋档案', '当前小区尚未建立楼栋档案，可刷新后重试') + '</div>')
+        $('#cm-grid-count').text('共 0 栋')
+        $('#cm-building-count-pill').text('0 栋')
+        return
+      }
+      var list = filteredBuildings()
+      $('#cm-grid-count').text(list.length === all.length ? '共 ' + all.length + ' 栋' : '显示 ' + list.length + ' / ' + all.length + ' 栋')
+      $('#cm-building-count-pill').text(all.length + ' 栋')
+      if (!list.length) {
+        $('#building-grid').html('<div class="cm-empty-wrap">' + C.empty('没有找到匹配的楼栋', '试试切换分区或清空搜索关键词') +
+          '<div class="text-center mt-1"><button type="button" class="btn btn-sm btn-outline-secondary" data-cm-reset-filter><i class="bi bi-arrow-counterclockwise me-1"></i>重置筛选</button></div></div>')
+        return
+      }
+      $('#building-grid').html(list.map(buildingCard).join(''))
+    }
+
+    function renderBuildingsError(err) {
+      var msg = errMsg(err)
+      $('#building-grid').html('<div class="cm-empty-wrap">' + inlineError('楼栋档案加载失败', msg, 'buildings') + '</div>')
+      $('#cm-grid-count').text('加载失败')
+      $('#cm-building-count-pill').text('— 栋')
+    }
+
+    function loadBuildings() {
+      var seq = ++state.buildingsSeq
+      if (!state.buildings) renderBuildingsLoading()
+      return api.buildings().then(function (list) {
+        if (seq !== state.buildingsSeq) return
+        state.buildings = Array.isArray(list) ? list : []
+        var zoneExists = state.zone === 'all' || state.buildings.some(function (b) { return b.zone === state.zone })
+        if (!zoneExists) state.zone = 'all'
+        renderZoneTabs()
+        renderHeroTags()
+        renderBuildings()
+      }).catch(function (err) {
+        if (seq !== state.buildingsSeq) return
+        state.buildings = null
+        renderBuildingsError(err)
+        $('#cm-zone-tabs').empty()
+        $('#cm-hero-tags').empty()
+        if (toast) toast('楼栋档案加载失败：' + errMsg(err), 'danger')
+      })
+    }
+
+    // ==================== 楼栋详情弹窗 ====================
+    function fillModalHeader(b) {
+      var z = b.zone || ''
+      $('#cm-modal-content').removeClass('cm-zone--a cm-zone--b cm-zone--c cm-zone--x').addClass(zoneClass(z))
+      $('#bm-eyebrow').html('<i class="bi bi-buildings"></i> 楼栋档案 · ' + esc(b.code || ''))
+      $('#buildingModalLabel').text((b.name || '楼栋档案') + (b.code ? ' · ' + b.code : ''))
+      var badges = ''
+      if (z) badges += '<span class="cm-hero-zone-badge">' + esc(z) + '</span>'
+      if (b.status !== undefined && b.status !== null) {
+        var ok = n(b.status) === 1
+        badges += '<span class="cm-status-badge ' + (ok ? 'cm-status-ok' : 'cm-status-off') + '">' + (ok ? '正常' : '停用') + '</span>'
+      }
+      if (b.builtYear) badges += '<span class="cm-meta-pill"><i class="bi bi-calendar3"></i> 建成 ' + esc(n(b.builtYear)) + ' 年</span>'
+      $('#bm-badges').html(badges)
+    }
+
+    function fact(icon, label, valueHtml) {
+      return '<div class="cm-fact"><div class="cm-fact-label"><i class="bi ' + icon + '"></i>' + esc(label) + '</div>' +
+        '<div class="cm-fact-value">' + valueHtml + '</div></div>'
+    }
+    function statTile(icon, value, label) {
+      return '<div class="cm-bm-stat"><i class="bi ' + icon + '"></i><div><b>' + esc(n(value)) + '</b><span>' + esc(label) + '</span></div></div>'
+    }
+
+    var CAT_ICON = { WATER: 'bi-droplet', ELECTRIC: 'bi-lightning-charge', ELEVATOR: 'bi-arrow-down-up', FIRE: 'bi-fire', OTHER: 'bi-gear' }
+
+    function renderBuildingDetail(detail) {
+      var b = detail.building || {}
+      var owners = Array.isArray(detail.owners) ? detail.owners : []
+      var orders = Array.isArray(detail.orders) ? detail.orders : []
+      var equipment = Array.isArray(detail.equipment) ? detail.equipment : []
+      var okStatus = n(b.status) === 1
+
+      // ----- 基础信息 + 管家 / 责任维修 -----
+      var baseHtml = '<div class="cm-panel">' +
+        '<div class="cm-panel-title"><i class="bi bi-clipboard-data text-primary"></i>楼栋基础信息</div>' +
+        '<div class="cm-facts">' +
+          fact('bi-grid-3x3-gap', '单元 / 楼层', esc(n(b.units)) + ' 单元 · ' + esc(n(b.floors)) + ' 层') +
+          fact('bi-house-door', '规划户数', esc(n(b.households)) + ' 户') +
+          fact('bi-rulers', '建筑面积', esc(fmtInt(b.area)) + ' ㎡') +
+          fact('bi-calendar3', '建成年份', b.builtYear ? esc(n(b.builtYear)) + ' 年' : '—') +
+          fact('bi-geo-alt', '所属分区', esc(b.zone || '—')) +
+          fact('bi-toggle-on', '楼栋状态', okStatus ? '<span class="text-success">正常</span>' : '<span class="text-secondary">停用</span>') +
+        '</div>' +
+        (b.remark ? '<div class="cm-remark"><i class="bi bi-sticky me-1"></i>' + esc(b.remark) + '</div>' : '') +
+        '</div>'
+
+      var gm = b.gridManager || ''
+      var phone = b.managerPhone || ''
+      var phoneHtml = phone
+        ? '<a class="cm-phone" href="' + esc(telHref(phone)) + '"><i class="bi bi-telephone"></i>' + esc(phone) + '</a>'
+        : '<span class="cm-phone cm-phone--static">未登记电话</span>'
+      var workerTail = b.workerName
+        ? '<span class="cm-phone cm-phone--static"><i class="bi bi-tools"></i>负责本楼栋维修</span>'
+        : '<span class="cm-phone cm-phone--static">暂未指派</span>'
+      var manageHtml = '<div class="cm-panel">' +
+        '<div class="cm-panel-title"><i class="bi bi-people text-primary"></i>管家与责任维修</div>' +
+        '<div class="cm-person"><span class="cm-person-avatar">' + initial(gm || '管家') + '</span>' +
+          '<div class="cm-person-info"><div class="cm-person-role">网格管家</div><div class="cm-person-name">' + esc(gm || '未配置') + '</div></div>' + phoneHtml + '</div>' +
+        '<div class="cm-person"><span class="cm-person-avatar cm-person-avatar--worker">' + initial(b.workerName || '维修') + '</span>' +
+          '<div class="cm-person-info"><div class="cm-person-role">责任维修人员</div><div class="cm-person-name">' + esc(b.workerName || '暂未指派') + '</div></div>' + workerTail + '</div>' +
+        '</div>'
+
+      // ----- 7 项汇总 -----
+      var ownerCount = b.ownerCount !== undefined && b.ownerCount !== null ? b.ownerCount : owners.length
+      var stats = statTile('bi-people', ownerCount, '已建档业主') +
+        statTile('bi-tools', b.orderCount, '工单总数') +
+        statTile('bi-exclamation-circle', b.ordersPending, '待处理工单') +
+        statTile('bi-cpu', equipment.length, '设备台账') +
+        statTile('bi-fire', detail.fireCount, '消防设施') +
+        statTile('bi-arrow-down-up', detail.elevatorCount, '电梯年检') +
+        statTile('bi-clipboard2-check', detail.inspectionPlanCount, '巡检计划')
+
+      // ----- 业主列表 -----
+      var ownerRows = owners.map(function (o) {
+        var p = o.phone
+          ? '<a class="cm-phone" href="' + esc(telHref(o.phone)) + '">' + esc(o.phone) + '</a>'
+          : '<span class="cm-muted">—</span>'
+        var areaText = n(o.area) > 0 ? esc(n(o.area).toFixed(1)) + ' ㎡' : '<span class="cm-muted">—</span>'
+        return '<tr><td><span class="fw-semibold">' + esc(o.name || '-') + '</span></td>' +
+          '<td>' + esc(o.room || '-') + '</td><td>' + p + '</td><td class="text-end">' + areaText + '</td></tr>'
+      }).join('')
+      var ownersHtml = '<div class="cm-panel">' +
+        '<div class="cm-panel-title"><i class="bi bi-people text-primary"></i>业主列表 <span class="cm-count-pill">' + owners.length + ' 户</span>' +
+          '<span class="cm-panel-extra">已建档业主</span></div>' +
+        (owners.length
+          ? '<div class="cm-table-scroll table-responsive"><table class="table table-sm cm-mini-table"><thead><tr><th>业主</th><th>房号</th><th>联系电话</th><th class="text-end">面积</th></tr></thead><tbody>' + ownerRows + '</tbody></table></div>'
+          : C.empty('暂无建档业主', '该楼栋尚未登记业主档案')) +
+        '</div>'
+
+      // ----- 负责设备 -----
+      var eqHtml = equipment.map(function (e) {
+        var st = (D.equipStatus && D.equipStatus[n(e.status)]) || { label: '状态 ' + e.status, badge: 'bg-secondary' }
+        var cat = (D.equipCategory && D.equipCategory[e.category]) || e.category || '其他'
+        var icon = CAT_ICON[e.category] || 'bi-gear'
+        return '<div class="cm-eq-item"><span class="cm-eq-ico"><i class="bi ' + icon + '"></i></span>' +
+          '<div class="cm-eq-info"><div class="cm-eq-name">' + esc(e.name || '-') + '</div>' +
+          '<div class="cm-eq-meta">' + esc(e.code || '') + ' · ' + esc(cat) + (e.location ? ' · ' + esc(e.location) : '') + '</div></div>' +
+          '<span class="badge ' + esc(st.badge) + '">' + esc(st.label) + '</span></div>'
+      }).join('')
+      var equipmentHtml = '<div class="cm-panel">' +
+        '<div class="cm-panel-title"><i class="bi bi-cpu text-primary"></i>负责设备 <span class="cm-count-pill cm-count-pill--light">' + equipment.length + ' 台</span>' +
+          '<a href="equipment.html">设备台账 <i class="bi bi-arrow-right"></i></a></div>' +
+        (equipment.length ? '<div class="cm-eq-list">' + eqHtml + '</div>' : C.empty('暂无设备台账', '该楼栋暂无归属设备')) +
+        '</div>'
+
+      // ----- 近期工单 -----
+      var orderRows = orders.map(function (o) {
+        var st = (D.orderStatus && D.orderStatus[n(o.status)]) || { label: '状态 ' + n(o.status), badge: 'bg-secondary' }
+        var pr = (D.priority && D.priority[n(o.priority)]) || { label: '普通', badge: 'bg-secondary' }
+        var prHtml = n(o.priority) === 0 ? '<span class="text-secondary small">普通</span>'
+          : '<span class="badge ' + esc(pr.badge) + '">' + esc(pr.label) + '</span>'
+        return '<tr>' +
+          '<td><a class="cm-order-link" href="orders.html?orderId=' + encodeURIComponent(n(o.id)) + '">' + esc(o.orderNo || ('#' + n(o.id))) + '</a></td>' +
+          '<td><div>' + esc(o.faultType || '-') + '</div><div class="small text-secondary">' + esc(o.ownerName || '') + (o.room ? ' · ' + esc(o.room) : '') + '</div></td>' +
+          '<td>' + prHtml + '</td>' +
+          '<td><span class="badge ' + esc(st.badge) + '">' + esc(st.label) + '</span></td>' +
+          '<td class="text-nowrap small text-secondary">' + esc(fmt.datetime(o.createdAt)) + '</td>' +
+          '</tr>'
+      }).join('')
+      var ordersHtml = '<div class="cm-panel">' +
+        '<div class="cm-panel-title"><i class="bi bi-tools text-primary"></i>近期工单 <span class="cm-count-pill cm-count-pill--light">最近 ' + orders.length + ' 条</span>' +
+          '<a href="orders.html">查看全部工单 <i class="bi bi-arrow-right"></i></a></div>' +
+        (orders.length
+          ? '<div class="cm-table-scroll table-responsive"><table class="table table-sm cm-mini-table"><thead><tr><th>工单号</th><th>故障 / 报修人</th><th>优先级</th><th>状态</th><th>提交时间</th></tr></thead><tbody>' + orderRows + '</tbody></table></div>'
+          : C.empty('暂无报修工单', '该楼栋暂无报修记录')) +
+        '</div>'
+
+      $('#bm-body').html(
+        '<div class="row g-3"><div class="col-lg-7">' + baseHtml + '</div><div class="col-lg-5">' + manageHtml + '</div></div>' +
+        '<div class="cm-bm-stats">' + stats + '</div>' +
+        '<div class="row g-3"><div class="col-lg-7">' + ownersHtml + '</div><div class="col-lg-5">' + equipmentHtml + '</div></div>' +
+        '<div class="mt-3">' + ordersHtml + '</div>'
+      )
+    }
+
+    function loadBuildingDetail(code) {
+      var seq = ++state.modalSeq
+      return api.building({ id: code }).then(function (detail) {
+        if (seq !== state.modalSeq) return
+        if (!detail || !detail.building) throw new Error('楼栋档案数据为空')
+        fillModalHeader(detail.building)
+        renderBuildingDetail(detail)
+      }).catch(function (err) {
+        if (seq !== state.modalSeq) return
+        $('#bm-body').html('<div class="cm-inline-error my-2"><i class="bi bi-exclamation-triangle"></i>' +
+          '<div class="flex-grow-1"><div class="fw-bold">楼栋档案加载失败</div><div class="small" style="opacity:.85">' + esc(errMsg(err)) + '</div></div>' +
+          '<button type="button" class="btn btn-sm btn-outline-danger" data-bm-retry="' + esc(code) + '"><i class="bi bi-arrow-clockwise me-1"></i>重试</button></div>')
+      })
+    }
+
+    function openBuilding(code) {
+      var key = String(code == null ? '' : code)
+      var cached = findBuilding(key) || { code: key, name: '', zone: '' }
+      fillModalHeader(cached)
+      $('#bm-body').html('<div class="cm-loading"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>正在加载楼栋档案…</div>')
+      try {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('buildingModal')).show()
+      } catch (e) { /* 浏览器不支持 Bootstrap 实例时忽略 */ }
+      loadBuildingDetail(key)
+    }
+
+    // ==================== 事件 ====================
+    function setRefreshing(on) {
+      state.refreshing = on
+      var $btn = $('#btn-cm-refresh')
+      $btn.prop('disabled', on)
+      $btn.find('i').toggleClass('cm-spin', on)
+    }
+    function refreshAll() {
+      if (state.refreshing) return
+      setRefreshing(true)
+      Promise.all([loadOverview(), loadBuildings()]).then(function () {
+        setRefreshing(false)
+        if (state.overview && state.buildings) {
+          $('#cm-updated').html('<i class="bi bi-clock-history me-1"></i>数据更新于 ' + esc(fmt.datetime(new Date())))
+        }
+      }, function () { setRefreshing(false) })
+    }
+    $('#btn-cm-refresh').on('click', refreshAll)
+
+    $(document).on('click', '[data-cm-retry]', function () {
+      var key = String($(this).attr('data-cm-retry') || '')
+      if (key === 'overview') loadOverview()
+      else if (key === 'buildings') loadBuildings()
+      else refreshAll()
+    })
+
+    $('#building-grid').on('click', '[data-building]', function () {
+      openBuilding(String($(this).attr('data-building')))
+    })
+
+    $('#cm-zone-tabs').on('click', '[data-zone]', function () {
+      var z = String($(this).attr('data-zone') || 'all')
+      if (z === state.zone) return
+      state.zone = z
+      renderZoneTabs()
+      renderBuildings()
+    })
+
+    var applySearch = function () {
+      state.keyword = String($('#cm-building-search').val() || '')
+      renderBuildings()
+    }
+    var onSearchInput = window.HL.debounce(applySearch, 160)
+    $('#cm-building-search').on('input', onSearchInput).on('keydown', function (e) {
+      if (e.key === 'Enter' || e.which === 13) { e.preventDefault(); applySearch() }
+    })
+
+    $('#cm-building-sort').on('change', function () {
+      state.sort = String($(this).val() || 'code')
+      renderBuildings()
+    })
+
+    $(document).on('click', '[data-cm-reset-filter]', function () {
+      state.zone = 'all'
+      state.keyword = ''
+      state.sort = 'code'
+      $('#cm-building-search').val('')
+      $('#cm-building-sort').val('code')
+      renderZoneTabs()
+      renderBuildings()
+    })
+
+    $(document).on('click', '[data-bm-retry]', function () {
+      var code = String($(this).attr('data-bm-retry') || '')
+      if (!code) return
+      $('#bm-body').html('<div class="cm-loading"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>正在加载楼栋档案…</div>')
+      loadBuildingDetail(code)
+    })
+
+    var modalEl = document.getElementById('buildingModal')
+    if (modalEl) {
+      modalEl.addEventListener('hidden.bs.modal', function () { state.modalSeq++ })
+    }
+
+    // ==================== 初始化 ====================
+    loadOverview()
+    loadBuildings()
+  })
+  </script>
+</body>
+</html>
